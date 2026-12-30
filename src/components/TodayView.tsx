@@ -8,11 +8,12 @@
 import { useEffect, useState } from 'react'
 import { Sunrise, Sunset, Moon, MoonStar, Hourglass, CircleCheck, CircleX, Sparkles, ArrowRight } from 'lucide-react'
 import { rashiInfo, varaDeva, tithiDeva } from '../lib/panchanga/names'
+import { useI18n } from '../i18n'
 import { toZone } from '../lib/location/timezone'
 import type { Panchanga } from '../lib/panchanga/types'
 import { nowStatus, formatCountdown } from '../lib/panchanga/now'
 import { Stat, Section, QualityChip, FractionBar, QUALITY } from './ui'
-import { formatClock, formatDuration, formatISO, weekdayName, type Place } from '../state/usePreferences'
+import { formatClock, formatDuration, formatISO, weekdayShort, type Place } from '../state/usePreferences'
 import { upcomingFestivals, type UpcomingFestival } from '../state/upcoming'
 import type { AyanamsaSystem } from '../lib/astro/ayanamsa'
 import { MuhurtaTimeline } from './MuhurtaTimeline'
@@ -41,8 +42,13 @@ export function TodayView({
   ayanamsa?: AyanamsaSystem
   onSelectDate?: (iso: string) => void
 }) {
+  const i18n = useI18n()
+  const { t: tr, hi } = i18n
+  // In Hindi the Devanagari name is the primary one, so the secondary line is redundant.
+  const showDeva = showDevanagari && !hi
   const zone = panchanga.zone
-  const t = (jd: number | null) => (jd === null ? '—' : formatClock(jd, zone, hour12))
+  const t = (jd: number | null) => (jd === null ? '—' : i18n.num(formatClock(jd, zone, hour12)))
+  const mName = (id: string, name: string, deva?: string) => i18n.muhurtaName(id, name, deva)
 
   const moonRashi = rashiInfo(panchanga.moonRashi)
   const sunRashi = rashiInfo(panchanga.sunRashi)
@@ -55,7 +61,9 @@ export function TodayView({
   const sunriseDay = toZone(panchanga.sunriseJD, zone).toISODate()
   const tDated = (jd: number) => {
     const local = toZone(jd, zone)
-    return local.toISODate() === sunriseDay ? t(jd) : `${t(jd)} (${local.toFormat('d LLL')})`
+    return local.toISODate() === sunriseDay
+      ? t(jd)
+      : `${t(jd)} (${i18n.num(local.day)} ${hi ? i18n.month(local.month) : local.toFormat('LLL')})`
   }
 
   const dayLength = panchanga.sunsetJD - panchanga.sunriseJD
@@ -71,7 +79,14 @@ export function TodayView({
     return () => window.clearTimeout(id)
   }, [date, place, ayanamsa])
 
-  const paksha = panchanga.tithi.paksha === 'shukla' ? 'Shukla' : 'Krishna'
+  const paksha = i18n.paksha(panchanga.tithi.paksha)
+  const tithiTitle = hi
+    ? `${paksha} ${tithiDeva(panchanga.tithi.indexInPaksha, panchanga.tithi.paksha)}`
+    : `${paksha} ${panchanga.tithi.name}`
+  const nakshatraName = hi ? panchanga.nakshatra.deva : panchanga.nakshatra.name
+  const yogaName = hi ? panchanga.yoga.deva : panchanga.yoga.name
+  const karanaName = hi ? panchanga.karana.deva : panchanga.karana.name
+  const masaName = i18n.masa(panchanga.masa.name)
 
   return (
     <div className="space-y-8">
@@ -80,17 +95,20 @@ export function TodayView({
         <div className="animate-fade-up relative overflow-hidden rounded-3xl bg-gradient-to-br from-saffron-500 via-saffron-600 to-kumkum-600 p-5 text-white shadow-lift">
           <div className="pointer-events-none absolute -right-6 -top-10 h-40 w-40 rounded-full bg-white/15 blur-2xl" />
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80">
-            <Sparkles className="h-3.5 w-3.5" /> Festival today
+            <Sparkles className="h-3.5 w-3.5" /> {tr('festivalToday')}
           </p>
           <h2 className="mt-1 font-display text-2xl font-semibold sm:text-3xl">
-            {major.map((f) => f.name).join(' · ')}
+            {major.map((f) => i18n.festivalName(f.name, f.deva)).join(' · ')}
           </h2>
-          {showDevanagari && (
+          {showDeva && (
             <p className="deva text-base text-white/85">{major.map((f) => f.deva).join(' · ')}</p>
           )}
           {major.find((f) => f.note) && (
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/85">
-              {major.find((f) => f.note)?.note}
+              {(() => {
+                const f = major.find((x) => x.note)
+                return f ? i18n.festivalNote(f.id, f.note) : null
+              })()}
             </p>
           )}
         </div>
@@ -100,19 +118,19 @@ export function TodayView({
       <div className="card animate-fade-up overflow-hidden">
         <div className="grid gap-0 md:grid-cols-[1.15fr_1fr]">
           <div className="border-b border-line p-5 md:border-b-0 md:border-r">
-            <p className="label">{panchanga.masa.isAdhika ? 'Adhik ' : ''}{panchanga.masa.name} · {paksha} Paksha</p>
+            <p className="label">{panchanga.masa.isAdhika ? tr('adhik') : ''}{masaName} · {paksha} {tr('pakshaWord')}</p>
             <h2 className="heading mt-1 text-3xl sm:text-4xl">
-              {paksha} {panchanga.tithi.name}
+              {tithiTitle}
             </h2>
-            {showDevanagari && (
+            {showDeva && (
               <p className="deva text-lg text-saffron-700">
                 {panchanga.tithi.paksha === 'shukla' ? 'शुक्ल' : 'कृष्ण'}{' '}
                 {tithiDeva(panchanga.tithi.indexInPaksha, panchanga.tithi.paksha)}
               </p>
             )}
             <p className="mt-2 text-sm text-ink-soft">
-              {panchanga.nakshatra.name} nakshatra · {panchanga.varaName}
-              {showDevanagari && <span className="deva text-ink-muted"> · {varaDeva(panchanga.vara)}</span>}
+              {hi ? `${panchanga.nakshatra.deva} ${tr('nakshatraWord')} · ${varaDeva(panchanga.vara)}` : `${panchanga.nakshatra.name} ${tr('nakshatraWord')} · ${panchanga.varaName}`}
+              {showDeva && <span className="deva text-ink-muted"> · {varaDeva(panchanga.vara)}</span>}
             </p>
 
             <div className="mt-4">
@@ -125,8 +143,8 @@ export function TodayView({
               />
             </div>
             <div className="mt-1 flex justify-between text-xs text-ink-muted">
-              <span>Day {formatDuration(dayLength)}</span>
-              <span>Night {formatDuration(nightLength)}</span>
+              <span>{tr('day')} {formatDuration(dayLength, i18n)}</span>
+              <span>{tr('night')} {formatDuration(nightLength, i18n)}</span>
             </div>
           </div>
 
@@ -139,50 +157,50 @@ export function TodayView({
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-saffron-500 opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-saffron-600" />
                   </span>
-                  Right now · {t(nowJD)}
+                  {tr('rightNow')} · {t(nowJD)}
                 </p>
                 <div className="mt-2.5 space-y-2">
                   {status.active.length === 0 ? (
-                    <p className="text-sm text-ink-soft">No special window — an ordinary time.</p>
+                    <p className="text-sm text-ink-soft">{tr('noSpecialWindow')}</p>
                   ) : (
                     status.active.map((w) => (
                       <div key={w.id} className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${QUALITY[w.quality].soft}`}>
                         <span className={`flex items-center gap-2 text-sm font-semibold ${QUALITY[w.quality].text}`}>
                           {w.quality === 'inauspicious' ? <CircleX className="h-4 w-4" /> : <CircleCheck className="h-4 w-4" />}
-                          {w.name}
+                          {mName(w.id, w.name, w.deva)}
                         </span>
-                        <span className="text-xs tabular-nums text-ink-muted">ends {t(w.endJD)}</span>
+                        <span className="text-xs tabular-nums text-ink-muted">{tr('ends', { time: t(w.endJD) })}</span>
                       </div>
                     ))
                   )}
                   {status.nextAuspicious && (
                     <NextRow
                       tone="auspicious"
-                      label="Next good time"
-                      name={status.nextAuspicious.name}
-                      when={`${t(status.nextAuspicious.startJD)} · ${formatCountdown(nowJD!, status.nextAuspicious.startJD)}`}
+                      label={tr('nextGood')}
+                      name={mName(status.nextAuspicious.id, status.nextAuspicious.name, status.nextAuspicious.deva)}
+                      when={`${t(status.nextAuspicious.startJD)} · ${i18n.countdown(formatCountdown(nowJD!, status.nextAuspicious.startJD))}`}
                     />
                   )}
                   {status.nextInauspicious && (
                     <NextRow
                       tone="inauspicious"
-                      label="Next to avoid"
-                      name={status.nextInauspicious.name}
-                      when={`${t(status.nextInauspicious.startJD)} · ${formatCountdown(nowJD!, status.nextInauspicious.startJD)}`}
+                      label={tr('nextAvoid')}
+                      name={mName(status.nextInauspicious.id, status.nextInauspicious.name, status.nextInauspicious.deva)}
+                      when={`${t(status.nextInauspicious.startJD)} · ${i18n.countdown(formatCountdown(nowJD!, status.nextInauspicious.startJD))}`}
                     />
                   )}
                 </div>
               </div>
             ) : (
               <div className="border-b border-line p-5">
-                <p className="label">Avoid today</p>
+                <p className="label">{tr('avoidToday')}</p>
                 <div className="mt-2.5 space-y-2">
                   {panchanga.muhurta
                     .filter((w) => w.quality === 'inauspicious')
                     .map((w) => (
                       <div key={w.id} className="flex items-center justify-between gap-2 text-sm">
                         <span className="flex items-center gap-2 font-medium text-kumkum-700">
-                          <CircleX className="h-4 w-4" /> {w.name}
+                          <CircleX className="h-4 w-4" /> {mName(w.id, w.name, w.deva)}
                         </span>
                         <span className="tabular-nums text-ink-muted">{t(w.startJD)}–{t(w.endJD)}</span>
                       </div>
@@ -193,23 +211,25 @@ export function TodayView({
 
             {/* Sun & Moon */}
             <div className="grid flex-1 grid-cols-2 gap-px bg-line">
-              <RiseSet icon={<Sunrise className="h-4 w-4 text-saffron-600" />} label="Sunrise" value={t(panchanga.sunriseJD)} />
-              <RiseSet icon={<Sunset className="h-4 w-4 text-kumkum-500" />} label="Sunset" value={t(panchanga.sunsetJD)} />
-              <RiseSet icon={<Moon className="h-4 w-4 text-night-500" />} label="Moonrise" value={t(panchanga.moonriseJD)} />
-              <RiseSet icon={<MoonStar className="h-4 w-4 text-night-500" />} label="Moonset" value={t(panchanga.moonsetJD)} />
+              <RiseSet icon={<Sunrise className="h-4 w-4 text-saffron-600" />} label={tr('sunrise')} value={t(panchanga.sunriseJD)} />
+              <RiseSet icon={<Sunset className="h-4 w-4 text-kumkum-500" />} label={tr('sunset')} value={t(panchanga.sunsetJD)} />
+              <RiseSet icon={<Moon className="h-4 w-4 text-night-500" />} label={tr('moonrise')} value={t(panchanga.moonriseJD)} />
+              <RiseSet icon={<MoonStar className="h-4 w-4 text-night-500" />} label={tr('moonset')} value={t(panchanga.moonsetJD)} />
             </div>
             <div className="flex items-center gap-4 border-t border-line p-4">
               <MoonDial
                 illumination={panchanga.moonPhase.illumination}
                 ageDays={panchanga.moonPhase.ageDays}
                 size={52}
-                label={panchanga.moonPhase.name}
+                label={i18n.moonPhase(panchanga.moonPhase.name)}
               />
               <div className="min-w-0 text-sm">
-                <p className="font-semibold text-ink">{panchanga.moonPhase.name}</p>
+                <p className="font-semibold text-ink">{i18n.moonPhase(panchanga.moonPhase.name)}</p>
                 <p className="text-xs text-ink-muted">
-                  {Math.round(panchanga.moonPhase.illumination * 100)}% lit · Moon in {moonRashi.name}
-                  {showDevanagari && <span className="deva"> ({moonRashi.deva})</span>} · Sun in {sunRashi.name}
+                  {tr('lit', { pct: Math.round(panchanga.moonPhase.illumination * 100) })} ·{' '}
+                  {tr('moonIn', { sign: hi ? moonRashi.deva : moonRashi.name })}
+                  {showDeva && <span className="deva"> ({moonRashi.deva})</span>} ·{' '}
+                  {tr('sunIn', { sign: hi ? sunRashi.deva : sunRashi.name })}
                 </p>
               </div>
             </div>
@@ -219,14 +239,14 @@ export function TodayView({
 
       {/* Coming up */}
       {date && place && (
-        <Section title="Coming up" hint="The next major festivals at your place.">
+        <Section title={tr('comingUp')} hint={tr('comingUpHint')}>
           <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
             {upcoming === null
               ? Array.from({ length: 4 }, (_, i) => (
                   <div key={i} className="card h-[104px] w-44 shrink-0 animate-soft-pulse sm:w-auto" />
                 ))
               : upcoming.length === 0
-                ? <p className="text-sm text-ink-muted">No major festival in the next ten weeks.</p>
+                ? <p className="text-sm text-ink-muted">{tr('noMajorFestival')}</p>
                 : upcoming.map((f) => (
                     <button
                       key={`${f.iso}-${f.id}`}
@@ -235,11 +255,11 @@ export function TodayView({
                       className="card card-hover group w-44 shrink-0 snap-start p-3.5 text-left sm:w-auto"
                     >
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-saffron-700">
-                        {f.daysAway === 1 ? 'Tomorrow' : `In ${f.daysAway} days`}
+                        {f.daysAway === 1 ? tr('tomorrow') : tr('inDays', { n: f.daysAway })}
                       </p>
-                      <p className="mt-1 line-clamp-2 font-semibold leading-snug text-ink">{f.name}</p>
+                      <p className="mt-1 line-clamp-2 font-semibold leading-snug text-ink">{i18n.festivalName(f.name, f.deva)}</p>
                       <p className="mt-1 flex items-center gap-1 text-xs text-ink-muted">
-                        {weekdayName(f.iso).slice(0, 3)}, {formatISO(f.iso, 'short')}
+                        {weekdayShort(f.iso, i18n)}, {formatISO(f.iso, 'short', i18n)}
                         <ArrowRight className="h-3 w-3 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
                       </p>
                     </button>
@@ -249,56 +269,60 @@ export function TodayView({
       )}
 
       {/* The five limbs */}
-      <Section title="The five limbs" hint="Each as it stands at sunrise, with the moment it changes.">
+      <Section title={tr('fiveLimbs')} hint={tr('fiveLimbsHint')}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <LimbCard
             tone="saffron"
-            label="Tithi"
-            name={`${paksha} ${panchanga.tithi.name}`}
+            label={tr('tithi')}
+            name={tithiTitle}
             deva={
-              showDevanagari
+              showDeva
                 ? `${panchanga.tithi.paksha === 'shukla' ? 'शुक्ल' : 'कृष्ण'} ${tithiDeva(panchanga.tithi.indexInPaksha, panchanga.tithi.paksha)}`
                 : undefined
             }
-            meaning={panchanga.tithi.meaning}
-            badge={`${panchanga.tithi.indexInPaksha}/15`}
+            meaning={i18n.meaning(panchanga.tithi.meaning)}
+            badge={`${i18n.num(panchanga.tithi.indexInPaksha)}/${i18n.num(15)}`}
+            endsLabel={tr('limbEnds')}
             fraction={panchanga.tithi.fraction}
             ends={tDated(panchanga.tithi.endJD)}
             extra={
               panchanga.isVriddhi
-                ? '↻ Vriddhi — also ran at yesterday’s sunrise.'
+                ? tr('vriddhi')
                 : panchanga.isKshaya
-                  ? '⚠ Kshaya — a tithi is skipped today.'
+                  ? tr('kshaya')
                   : undefined
             }
           />
           <LimbCard
             tone="indigo"
-            label="Nakshatra"
-            name={panchanga.nakshatra.name}
-            deva={showDevanagari ? panchanga.nakshatra.deva : undefined}
-            meaning={`${panchanga.nakshatra.deity} · ruled by ${panchanga.nakshatra.lord}`}
-            badge={`Pada ${panchanga.nakshatra.pada}`}
+            label={tr('nakshatra')}
+            name={nakshatraName}
+            deva={showDeva ? panchanga.nakshatra.deva : undefined}
+            meaning={`${i18n.deity(panchanga.nakshatra.deity)} · ${tr('ruledBy', { lord: i18n.planet(panchanga.nakshatra.lord) })}`}
+            badge={tr('pada', { n: panchanga.nakshatra.pada })}
+            endsLabel={tr('limbEnds')}
             fraction={panchanga.nakshatra.fraction}
             ends={tDated(panchanga.nakshatra.endJD)}
           />
           <LimbCard
             tone="emerald"
-            label="Yoga"
-            name={panchanga.yoga.name}
-            deva={showDevanagari ? panchanga.yoga.deva : undefined}
-            meaning={panchanga.yoga.meaning}
-            badge={`${panchanga.yoga.index}/27`}
+            label={tr('yoga')}
+            name={yogaName}
+            deva={showDeva ? panchanga.yoga.deva : undefined}
+            meaning={i18n.meaning(panchanga.yoga.meaning)}
+            badge={`${i18n.num(panchanga.yoga.index)}/${i18n.num(27)}`}
+            endsLabel={tr('limbEnds')}
             fraction={panchanga.yoga.fraction}
             ends={tDated(panchanga.yoga.endJD)}
           />
           <LimbCard
             tone={panchanga.karana.isVishti ? 'rose' : 'amber'}
-            label="Karana"
-            name={panchanga.karana.name}
-            deva={showDevanagari ? panchanga.karana.deva : undefined}
-            meaning={panchanga.karana.meaning}
-            badge={panchanga.karana.isVishti ? 'Bhadra' : undefined}
+            label={tr('karana')}
+            name={karanaName}
+            deva={showDeva ? panchanga.karana.deva : undefined}
+            meaning={i18n.meaning(panchanga.karana.meaning)}
+            badge={panchanga.karana.isVishti ? (hi ? 'भद्रा' : 'Bhadra') : undefined}
+            endsLabel={tr('limbEnds')}
             fraction={
               (panchanga.sunriseJD - panchanga.karana.startJD) /
               Math.max(1e-9, panchanga.karana.endJD - panchanga.karana.startJD)
@@ -309,8 +333,8 @@ export function TodayView({
 
         <div className="card mt-3 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="label">Tithis through the day</span>
-            <span className="text-xs text-ink-muted">Sunrise to next sunrise</span>
+            <span className="label">{tr('tithisThroughDay')}</span>
+            <span className="text-xs text-ink-muted">{tr('sunriseToSunrise')}</span>
           </div>
           <ol className="mt-3 space-y-2">
             {panchanga.tithis.map((tithi) => (
@@ -320,10 +344,10 @@ export function TodayView({
                     tithi.paksha === 'shukla' ? 'bg-saffron-100 text-saffron-800' : 'bg-night-50 text-night-700'
                   }`}
                 >
-                  {tithi.indexInPaksha}
+                  {i18n.num(tithi.indexInPaksha)}
                 </span>
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">
-                  {tithi.paksha === 'shukla' ? 'Shukla' : 'Krishna'} {tithi.name}
+                  {i18n.paksha(tithi.paksha)} {hi ? tithiDeva(tithi.indexInPaksha, tithi.paksha) : tithi.name}
                 </span>
                 <span className="shrink-0 text-xs tabular-nums text-ink-muted">
                   {tDated(tithi.startJD)} → {tDated(tithi.endJD)}
@@ -335,18 +359,18 @@ export function TodayView({
       </Section>
 
       {/* Muhurta */}
-      <Section title="Muhurta" hint="Tap a window to see its details.">
+      <Section title={tr('muhurtaSection')} hint={tr('muhurtaHint')}>
         <MuhurtaTimeline panchanga={panchanga} hour12={hour12} showDevanagari={showDevanagari} nowJD={nowJD} />
       </Section>
 
       {/* Also observed */}
       {minor.length > 0 && (
-        <Section title="Also observed today">
+        <Section title={tr('alsoObserved')}>
           <div className="flex flex-wrap gap-2">
             {minor.map((f) => (
               <div key={f.id} className="chip bg-white py-1.5 text-sm text-ink shadow-soft ring-1 ring-line">
-                {f.name}
-                {showDevanagari && <span className="deva text-xs text-ink-muted">{f.deva}</span>}
+                {i18n.festivalName(f.name, f.deva)}
+                {showDeva && <span className="deva text-xs text-ink-muted">{f.deva}</span>}
               </div>
             ))}
           </div>
@@ -354,23 +378,23 @@ export function TodayView({
       )}
 
       {/* Year & season */}
-      <Section title="Year & season">
+      <Section title={tr('yearSeason')}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Vikrama Samvat" value={panchanga.samvat.vikrama} sub={panchanga.samvat.sara} />
-          <Stat label="Shaka Samvat" value={panchanga.samvat.shaka} />
-          <Stat label="Kaliyuga" value={panchanga.samvat.kaliyuga} />
+          <Stat label={tr('vikramaSamvat')} value={i18n.num(panchanga.samvat.vikrama)} sub={i18n.sara(panchanga.samvat.sara)} />
+          <Stat label={tr('shakaSamvat')} value={i18n.num(panchanga.samvat.shaka)} />
+          <Stat label={tr('kaliyuga')} value={i18n.num(panchanga.samvat.kaliyuga)} />
           <Stat
-            label="Lunar month"
-            value={panchanga.masa.isAdhika ? `Adhik ${panchanga.masa.amantaName}` : panchanga.masa.amantaName}
+            label={tr('lunarMonth')}
+            value={panchanga.masa.isAdhika ? `${tr('adhik')}${i18n.masa(panchanga.masa.amantaName)}` : i18n.masa(panchanga.masa.amantaName)}
             accent={panchanga.masa.isAdhika}
-            sub={panchanga.masa.isAdhika ? 'Leap month' : 'Amanta'}
+            sub={panchanga.masa.isAdhika ? tr('leapMonth') : tr('amanta')}
           />
-          <Stat label="Ritu" value={panchanga.ritu} deva={showDevanagari ? panchanga.rituDeva : undefined} />
-          <Stat label="Ayana" value={panchanga.ayana} />
-          <Stat label="Vara" value={panchanga.varaName} deva={showDevanagari ? varaDeva(panchanga.vara) : undefined} />
+          <Stat label={tr('ritu')} value={hi ? panchanga.rituDeva : panchanga.ritu} deva={showDeva ? panchanga.rituDeva : undefined} />
+          <Stat label={tr('ayana')} value={i18n.ayana(panchanga.ayana)} />
+          <Stat label={tr('vara')} value={hi ? varaDeva(panchanga.vara) : panchanga.varaName} deva={showDeva ? varaDeva(panchanga.vara) : undefined} />
           <Stat
-            label="Rahu"
-            value={`${rahuRashi.name} ${panchanga.rahu.degreeInRashi.toFixed(1)}°`}
+            label={tr('rahu')}
+            value={`${hi ? rahuRashi.deva : rahuRashi.name} ${i18n.num(panchanga.rahu.degreeInRashi.toFixed(1))}°`}
             icon={<Hourglass className="h-3 w-3" />}
           />
         </div>
@@ -434,6 +458,7 @@ function LimbCard({
   fraction,
   ends,
   extra,
+  endsLabel,
 }: {
   tone: keyof typeof LIMB_TONE
   label: string
@@ -444,6 +469,7 @@ function LimbCard({
   fraction: number
   ends: string
   extra?: string
+  endsLabel: string
 }) {
   const s = LIMB_TONE[tone]
   return (
@@ -467,7 +493,7 @@ function LimbCard({
       <div className="mt-auto space-y-1.5">
         <FractionBar fraction={fraction} tone={s.bar} />
         <p className="text-xs text-ink-soft">
-          Ends <span className="font-semibold tabular-nums text-ink">{ends}</span>
+          {endsLabel} <span className="font-semibold tabular-nums text-ink">{ends}</span>
         </p>
         {extra && <p className="text-[11px] text-amber-700">{extra}</p>}
       </div>

@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Sun, CalendarDays, Sparkles, Flame, Settings2, Share2, Printer, ChevronLeft, ChevronRight, Check } from 'lucide-react'
-import { usePreferences, formatISO, weekdayName, shiftDate, todayISO, parseISO } from './state/usePreferences'
+import { usePreferences, formatISO, weekdayName, weekdayShort, shiftDate, todayISO, parseISO } from './state/usePreferences'
+import { I18nProvider, useI18n } from './i18n'
+import type { StringKey } from './i18n/strings'
+import { LanguageToggle, LanguageWelcome } from './components/LanguageSwitch'
 import { useNowJD } from './state/useNow'
 import { computePanchangaCached } from './lib/panchanga/compute'
 import { festivalsFor } from './lib/panchanga/festivals'
@@ -14,16 +17,36 @@ import { AboutPanel } from './components/AboutPanel'
 
 type Tab = 'day' | 'month' | 'muhurat' | 'festivals' | 'settings'
 
-const TABS: Array<{ id: Tab; label: string; Icon: typeof Sun }> = [
-  { id: 'day', label: 'Today', Icon: Sun },
-  { id: 'month', label: 'Calendar', Icon: CalendarDays },
-  { id: 'muhurat', label: 'Muhurta', Icon: Sparkles },
-  { id: 'festivals', label: 'Festivals', Icon: Flame },
-  { id: 'settings', label: 'More', Icon: Settings2 },
+const TABS: Array<{ id: Tab; label: StringKey; Icon: typeof Sun }> = [
+  { id: 'day', label: 'tabToday', Icon: Sun },
+  { id: 'month', label: 'tabCalendar', Icon: CalendarDays },
+  { id: 'muhurat', label: 'tabMuhurta', Icon: Sparkles },
+  { id: 'festivals', label: 'tabFestivals', Icon: Flame },
+  { id: 'settings', label: 'tabMore', Icon: Settings2 },
 ]
 
 export default function App() {
-  const { prefs, update, setPlace, setCity } = usePreferences()
+  const api = usePreferences()
+
+  // First visit: ask which language to use before showing anything else.
+  if (api.prefs.lang === null) {
+    return (
+      <I18nProvider lang="en">
+        <LanguageWelcome onChoose={(l) => api.update('lang', l)} />
+      </I18nProvider>
+    )
+  }
+
+  return (
+    <I18nProvider lang={api.prefs.lang}>
+      <Shell {...api} />
+    </I18nProvider>
+  )
+}
+
+function Shell({ prefs, update, setPlace, setCity }: ReturnType<typeof usePreferences>) {
+  const i18n = useI18n()
+  const { t } = i18n
   const [tab, setTab] = useState<Tab>('day')
   const [copied, setCopied] = useState(false)
   const now = useNowJD()
@@ -75,7 +98,7 @@ export default function App() {
   const share = () => {
     const url = window.location.href
     if (navigator.share) {
-      navigator.share({ title: 'Panchang', url }).catch(() => {})
+      navigator.share({ title: t('appTitle'), url }).catch(() => {})
     } else {
       void navigator.clipboard?.writeText(url)
       setCopied(true)
@@ -91,12 +114,12 @@ export default function App() {
             <div className="flex min-w-0 items-center gap-2.5">
               <img src="./favicon.svg" alt="" className="h-9 w-9 shrink-0 rounded-xl shadow-soft" />
               <div className="min-w-0">
-                <h1 className="font-display text-lg font-semibold leading-none text-ink">Panchang</h1>
-                <p className="mt-0.5 truncate text-[11px] leading-tight text-ink-muted">Hindu almanac &amp; muhurat</p>
+                <h1 className="font-display text-lg font-semibold leading-none text-ink">{t('appTitle')}</h1>
+                <p className="mt-0.5 truncate text-[11px] leading-tight text-ink-muted">{t('appTagline')}</p>
               </div>
             </div>
 
-            <nav className="ml-6 hidden items-center gap-1 md:flex no-print" aria-label="Sections">
+            <nav className="ml-6 hidden items-center gap-1 md:flex no-print" aria-label={t('sections')}>
               {TABS.map(({ id, label, Icon }) => (
                 <button
                   key={id}
@@ -108,21 +131,22 @@ export default function App() {
                   }`}
                 >
                   <Icon className="h-4 w-4" />
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </nav>
 
             <div className="ml-auto flex items-center gap-1">
-              <button type="button" onClick={share} className="btn-ghost h-9 w-9 p-0 no-print" title="Share this view" aria-label="Share">
+              <LanguageToggle lang={i18n.lang} onChange={(l) => update('lang', l)} label={t('language')} />
+              <button type="button" onClick={share} className="btn-ghost h-9 w-9 p-0 no-print" title={t('shareTitle')} aria-label={t('share')}>
                 {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4" />}
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
                 className="btn-ghost hidden h-9 w-9 p-0 sm:inline-flex no-print"
-                title="Print or save as PDF"
-                aria-label="Print"
+                title={t('printTitle')}
+                aria-label={t('print')}
               >
                 <Printer className="h-4 w-4" />
               </button>
@@ -136,36 +160,36 @@ export default function App() {
               type="button"
               onClick={() => update('date', shiftDate(prefs.date, -1))}
               className="btn-outline h-9 w-9 shrink-0 p-0"
-              aria-label="Previous day"
+              aria-label={t('prevDay')}
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
 
             <label className="relative flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 rounded-xl px-2 py-1 transition hover:bg-white/70">
               <span className="truncate font-display text-lg font-semibold text-ink sm:text-xl">
-                <span className="sm:hidden">{weekdayName(prefs.date).slice(0, 3)}, {formatISO(prefs.date, 'short')} {year}</span>
-                <span className="hidden sm:inline">{weekdayName(prefs.date)}, {formatISO(prefs.date, 'long')}</span>
+                <span className="sm:hidden">{weekdayShort(prefs.date, i18n)}, {formatISO(prefs.date, 'short', i18n)} {i18n.num(year)}</span>
+                <span className="hidden sm:inline">{weekdayName(prefs.date, i18n)}, {formatISO(prefs.date, 'long', i18n)}</span>
               </span>
-              {isToday && <span className="chip shrink-0 bg-saffron-100 px-2 py-0.5 text-[11px] text-saffron-800">Today</span>}
+              {isToday && <span className="chip shrink-0 bg-saffron-100 px-2 py-0.5 text-[11px] text-saffron-800">{t('today')}</span>}
               <input
                 type="date"
                 value={prefs.date}
                 onChange={(e) => e.target.value && update('date', e.target.value)}
                 className="absolute inset-0 cursor-pointer opacity-0"
-                aria-label="Choose a date"
+                aria-label={t('chooseDate')}
               />
             </label>
 
             {!isToday && (
               <button type="button" onClick={() => update('date', todayISO())} className="btn-outline h-9 shrink-0 px-3 text-xs">
-                Today
+                {t('today')}
               </button>
             )}
             <button
               type="button"
               onClick={() => update('date', shiftDate(prefs.date, 1))}
               className="btn-outline h-9 w-9 shrink-0 p-0"
-              aria-label="Next day"
+              aria-label={t('nextDay')}
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -230,10 +254,8 @@ export default function App() {
         )}
 
         <footer className="mt-12 border-t border-line pt-5 text-center text-[11px] leading-relaxed text-ink-faint no-print">
-          <p>
-            Computed astronomically for {prefs.place.name} · Lahiri ayanamsa · the Hindu day runs sunrise to sunrise
-          </p>
-          <p className="mt-1">Check your own tradition&rsquo;s panchang for observance.</p>
+          <p>{t('footer1', { place: prefs.place.name })}</p>
+          <p className="mt-1">{t('footer2')}</p>
         </footer>
       </main>
 
@@ -241,7 +263,7 @@ export default function App() {
       <nav
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/90 backdrop-blur-xl md:hidden no-print"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-        aria-label="Sections"
+        aria-label={t('sections')}
       >
         <div className="mx-auto grid max-w-md grid-cols-5">
           {TABS.map(({ id, label, Icon }) => {
@@ -262,7 +284,7 @@ export default function App() {
                 <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${on ? 'bg-saffron-100' : ''}`}>
                   <Icon className="h-[18px] w-[18px]" strokeWidth={on ? 2.4 : 2} />
                 </span>
-                {label}
+                {t(label)}
               </button>
             )
           })}

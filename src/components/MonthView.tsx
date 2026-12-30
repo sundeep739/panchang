@@ -14,12 +14,9 @@ import { parseISO, todayISO } from '../state/usePreferences'
 import { tithiDeva } from '../lib/panchanga/names'
 import type { Place } from '../state/usePreferences'
 import { MoonDial } from './MoonDial'
+import { useI18n } from '../i18n'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
 
 const iso = (y: number, m: number, d: number) =>
   `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
@@ -43,6 +40,9 @@ export function MonthView({
   hour12: boolean
   showDevanagari: boolean
 }) {
+  const i18n = useI18n()
+  const { t: tr, hi } = i18n
+  const showDeva = showDevanagari && !hi
   const { year, month, day: selectedDay } = parseISO(date)
   const [showObservances, setShowObservances] = useState(true)
 
@@ -104,7 +104,7 @@ export function MonthView({
   while (cells.length % 7 !== 0) cells.push(null)
 
   // The lunar months spanned by this Gregorian month, e.g. "Margashirsha – Pausha".
-  const masas = [...new Set(days.map((d) => (d.isAdhika ? `Adhik ${d.masa}` : d.masa)))]
+  const masas = [...new Set(days.map((d) => (d.isAdhika ? `${tr('adhik')}${i18n.masa(d.masa)}` : i18n.masa(d.masa))))]
 
   const shiftMonth = (delta: number) => {
     const m0 = month - 1 + delta
@@ -122,7 +122,7 @@ export function MonthView({
         <div>
           <p className="label">{masas.join(' – ')}</p>
           <h2 className="heading text-3xl">
-            {MONTHS[month - 1]} <span className="text-ink-faint">{year}</span>
+            {i18n.month(month)} <span className="text-ink-faint">{i18n.num(year)}</span>
           </h2>
         </div>
         <div className="flex items-center gap-2">
@@ -133,12 +133,12 @@ export function MonthView({
               onChange={(e) => setShowObservances(e.target.checked)}
               className="h-3.5 w-3.5 accent-saffron-600"
             />
-            Monthly observances
+            {tr('monthlyObservances')}
           </label>
-          <button type="button" onClick={() => shiftMonth(-1)} className="btn-outline h-9 w-9 p-0" aria-label="Previous month">
+          <button type="button" onClick={() => shiftMonth(-1)} className="btn-outline h-9 w-9 p-0" aria-label={tr('prevMonth')}>
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <button type="button" onClick={() => shiftMonth(1)} className="btn-outline h-9 w-9 p-0" aria-label="Next month">
+          <button type="button" onClick={() => shiftMonth(1)} className="btn-outline h-9 w-9 p-0" aria-label={tr('nextMonth')}>
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
@@ -153,7 +153,7 @@ export function MonthView({
                 i === 0 ? 'text-kumkum-600' : 'text-ink-muted'
               }`}
             >
-              {d}
+              {i18n.weekdayShort(i)}
             </div>
           ))}
         </div>
@@ -190,11 +190,11 @@ export function MonthView({
                       isToday ? 'bg-saffron-600 text-white' : i % 7 === 0 ? 'text-kumkum-600' : 'text-ink'
                     }`}
                   >
-                    {day}
+                    {i18n.num(day)}
                   </span>
                   <span className="flex items-center gap-1">
                     {info.isAdhika && (
-                      <span className="rounded bg-night-50 px-1 text-[9px] font-semibold text-night-600" title="Adhika (leap) month">
+                      <span className="rounded bg-night-50 px-1 text-[9px] font-semibold text-night-600" title={tr('adhikaLeap')}>
                         A
                       </span>
                     )}
@@ -209,7 +209,7 @@ export function MonthView({
                     moonDay ? 'text-night-700' : info.paksha === 'shukla' ? 'text-saffron-800' : 'text-night-600'
                   }`}
                 >
-                  {moonDay ? (info.isPurnima ? 'Purnima' : 'Amavasya') : showDevanagari ? info.tithiDeva : info.tithi}
+                  {moonDay ? (info.isPurnima ? tr('purnima') : tr('amavasya')) : showDevanagari || hi ? info.tithiDeva : info.tithi}
                 </p>
 
                 <div className="mt-1 space-y-0.5">
@@ -218,14 +218,14 @@ export function MonthView({
                       key={f.id}
                       className="truncate rounded bg-gradient-to-r from-saffron-500 to-kumkum-500 px-1 py-px text-[9.5px] font-semibold leading-tight text-white"
                     >
-                      {f.name}
+                      {i18n.festivalName(f.name, f.deva)}
                     </p>
                   ))}
-                  {major.length > 2 && <p className="text-[9px] font-medium text-saffron-700">+{major.length - 2} more</p>}
+                  {major.length > 2 && <p className="text-[9px] font-medium text-saffron-700">{tr('more', { n: major.length - 2 })}</p>}
                   {major.length === 0 &&
                     observances.slice(0, 1).map((f) => (
                       <p key={f.id} className="hidden truncate text-[9.5px] leading-tight text-ink-muted sm:block">
-                        {f.name}
+                        {i18n.festivalName(f.name, f.deva)}
                       </p>
                     ))}
                 </div>
@@ -236,15 +236,15 @@ export function MonthView({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-ink-muted">
-        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-saffron-600" /> Shukla (waxing)</span>
-        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-night-500" /> Krishna (waning)</span>
-        <span className="flex items-center gap-1.5"><MoonDial illumination={1} ageDays={14.8} size={12} /> Purnima / Amavasya / Ekadashi</span>
-        <span className="flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-gradient-to-r from-saffron-500 to-kumkum-500" /> Festival</span>
+        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-saffron-600" /> {tr('shuklaWaxing')}</span>
+        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-night-500" /> {tr('krishnaWaning')}</span>
+        <span className="flex items-center gap-1.5"><MoonDial illumination={1} ageDays={14.8} size={12} /> {tr('legendMoon')}</span>
+        <span className="flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-gradient-to-r from-saffron-500 to-kumkum-500" /> {tr('festival')}</span>
       </div>
 
       {highlights.length > 0 && (
         <div className="card divide-y divide-line">
-          <p className="label px-4 pb-2 pt-3">This month</p>
+          <p className="label px-4 pb-2 pt-3">{tr('thisMonth')}</p>
           {highlights.map((d) =>
             d.festivals
               .filter((f) => f.kind !== 'observance')
@@ -255,12 +255,12 @@ export function MonthView({
                   onClick={() => onSelectDate(iso(year, month, d.day))}
                   className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-saffron-50/60"
                 >
-                  <span className="w-8 text-center font-display text-lg font-semibold tabular-nums text-saffron-700">{d.day}</span>
+                  <span className="w-8 text-center font-display text-lg font-semibold tabular-nums text-saffron-700">{i18n.num(d.day)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-ink">{f.name}</span>
-                    {showDevanagari && <span className="deva block truncate text-xs text-ink-muted">{f.deva}</span>}
+                    <span className="block truncate text-sm font-semibold text-ink">{i18n.festivalName(f.name, f.deva)}</span>
+                    {showDeva && <span className="deva block truncate text-xs text-ink-muted">{f.deva}</span>}
                   </span>
-                  <span className="text-xs text-ink-muted">{WEEKDAYS[new Date(Date.UTC(year, month - 1, d.day)).getUTCDay()]}</span>
+                  <span className="text-xs text-ink-muted">{i18n.weekdayShort(new Date(Date.UTC(year, month - 1, d.day)).getUTCDay())}</span>
                 </button>
               )),
           )}

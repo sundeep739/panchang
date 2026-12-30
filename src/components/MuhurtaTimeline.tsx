@@ -11,6 +11,7 @@ import { CircleCheck, CircleX, MoonStar } from 'lucide-react'
 import type { Panchanga, TimeWindow } from '../lib/panchanga/types'
 import { formatClock } from '../state/usePreferences'
 import { QUALITY } from './ui'
+import { useI18n } from '../i18n'
 
 export function MuhurtaTimeline({
   panchanga,
@@ -23,6 +24,9 @@ export function MuhurtaTimeline({
   showDevanagari: boolean
   nowJD?: number | null
 }) {
+  const i18n = useI18n()
+  const { t: tr } = i18n
+  const showDeva = showDevanagari && !i18n.hi
   const [selected, setSelected] = useState<string | null>(null)
 
   // Start before sunrise so Brahma Muhurta and Pratah Sandhya are visible.
@@ -49,12 +53,12 @@ export function MuhurtaTimeline({
     for (let h = firstHour; h <= 33; h += 3) {
       const jd = panchanga.midnightJD + h / 24
       if (jd < start || jd > end) continue
-      out.push({ left: ((jd - start) / span) * 100, label: formatClock(jd, panchanga.zone, hour12) })
+      out.push({ left: ((jd - start) / span) * 100, label: i18n.num(formatClock(jd, panchanga.zone, hour12)) })
     }
     return out
-  }, [start, end, span, panchanga.midnightJD, panchanga.zone, hour12])
+  }, [start, end, span, panchanga.midnightJD, panchanga.zone, hour12, i18n])
 
-  const clock = (jd: number) => formatClock(jd, panchanga.zone, hour12)
+  const clock = (jd: number) => i18n.num(formatClock(jd, panchanga.zone, hour12))
   const showNow = nowJD !== null && nowJD >= start && nowJD <= end
   const sel = windows.find((w) => w.id === selected) ?? null
 
@@ -78,8 +82,8 @@ export function MuhurtaTimeline({
                 key={w.id}
                 type="button"
                 onClick={() => setSelected(isSel ? null : w.id)}
-                title={`${w.name}: ${clock(w.startJD)} – ${clock(w.endJD)}`}
-                aria-label={`${w.name}, ${clock(w.startJD)} to ${clock(w.endJD)}`}
+                title={`${i18n.muhurtaName(w.id, w.name, w.deva)}: ${clock(w.startJD)} – ${clock(w.endJD)}`}
+                aria-label={`${i18n.muhurtaName(w.id, w.name, w.deva)}, ${clock(w.startJD)} ${tr('to')} ${clock(w.endJD)}`}
                 className={`absolute h-6 rounded-md shadow-sm ring-white transition ${lane(w)} ${QUALITY[w.quality].bar} ${
                   isSel ? 'z-20 ring-2' : 'z-10 opacity-85 hover:opacity-100'
                 }`}
@@ -108,29 +112,29 @@ export function MuhurtaTimeline({
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted">
-          <Legend className="bg-emerald-500" label="Auspicious" />
-          <Legend className="bg-kumkum-500" label="Avoid" />
-          <Legend className="bg-night-500" label="Observance" />
-          {showNow && <Legend className="bg-ink" label="Now" />}
+          <Legend className="bg-emerald-500" label={tr('auspicious')} />
+          <Legend className="bg-kumkum-500" label={tr('avoid')} />
+          <Legend className="bg-night-500" label={tr('observance')} />
+          {showNow && <Legend className="bg-ink" label={tr('now')} />}
         </div>
 
         {sel && (
           <div className={`mt-3 animate-fade-up rounded-xl border px-3.5 py-3 ${QUALITY[sel.quality].soft}`}>
             <div className="flex items-baseline justify-between gap-2">
-              <p className={`font-semibold ${QUALITY[sel.quality].text}`}>{sel.name}</p>
+              <p className={`font-semibold ${QUALITY[sel.quality].text}`}>{i18n.muhurtaName(sel.id, sel.name, sel.deva)}</p>
               <p className="text-sm tabular-nums text-ink-soft">
                 {clock(sel.startJD)} – {clock(sel.endJD)}
               </p>
             </div>
-            {showDevanagari && sel.deva && <p className="deva text-xs text-ink-muted">{sel.deva}</p>}
-            <p className="mt-1 text-sm text-ink-soft">{sel.note}</p>
+            {showDeva && sel.deva && <p className="deva text-xs text-ink-muted">{sel.deva}</p>}
+            <p className="mt-1 text-sm text-ink-soft">{i18n.muhurtaNote(sel.id, sel.note)}</p>
           </div>
         )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <WindowList
-          title="Auspicious"
+          title={tr('auspicious')}
           icon={<CircleCheck className="h-4 w-4 text-emerald-600" />}
           items={windows.filter((w) => w.quality === 'auspicious')}
           selected={selected}
@@ -141,7 +145,7 @@ export function MuhurtaTimeline({
         />
         <div className="space-y-4">
           <WindowList
-            title="Avoid"
+            title={tr('avoid')}
             icon={<CircleX className="h-4 w-4 text-kumkum-600" />}
             items={windows.filter((w) => w.quality === 'inauspicious')}
             selected={selected}
@@ -152,7 +156,7 @@ export function MuhurtaTimeline({
           />
           {windows.some((w) => w.quality === 'neutral') && (
             <WindowList
-              title="Observance windows"
+              title={tr('observanceWindows')}
               icon={<MoonStar className="h-4 w-4 text-night-500" />}
               items={windows.filter((w) => w.quality === 'neutral')}
               selected={selected}
@@ -196,6 +200,8 @@ function WindowList({
   showDevanagari: boolean
   nowJD: number | null
 }) {
+  const i18n = useI18n()
+  const showDeva = showDevanagari && !i18n.hi
   return (
     <div>
       <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
@@ -218,17 +224,17 @@ function WindowList({
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-                    {w.name}
+                    {i18n.muhurtaName(w.id, w.name, w.deva)}
                     {live && (
-                      <span className={`chip px-1.5 py-0 text-[10px] uppercase ${QUALITY[w.quality].chip}`}>Now</span>
+                      <span className={`chip px-1.5 py-0 text-[10px] uppercase ${QUALITY[w.quality].chip}`}>{i18n.t('now')}</span>
                     )}
                   </span>
                   <span className="shrink-0 text-xs font-medium tabular-nums text-ink-soft">
                     {clock(w.startJD)}–{clock(w.endJD)}
                   </span>
                 </div>
-                {showDevanagari && w.deva && <p className="deva text-[11px] text-ink-muted">{w.deva}</p>}
-                <p className="mt-0.5 text-xs leading-snug text-ink-muted">{w.note}</p>
+                {showDeva && w.deva && <p className="deva text-[11px] text-ink-muted">{w.deva}</p>}
+                <p className="mt-0.5 text-xs leading-snug text-ink-muted">{i18n.muhurtaNote(w.id, w.note)}</p>
               </button>
             </li>
           )

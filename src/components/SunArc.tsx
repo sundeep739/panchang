@@ -5,6 +5,7 @@
  */
 
 import { formatClock } from '../state/usePreferences'
+import { useI18n } from '../i18n'
 
 export function SunArc({
   sunriseJD,
@@ -52,10 +53,11 @@ export function SunArc({
       : null
 
   const noon = at(0.5)
-  const clock = (jd: number) => formatClock(jd, zone, hour12)
+  const i18n = useI18n()
+  const clock = (jd: number) => i18n.num(formatClock(jd, zone, hour12))
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="The Sun's path today">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={i18n.hi ? 'आज सूर्य का पथ' : "The Sun's path today"}>
       <defs>
         <linearGradient id="arc-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#ffdbab" stopOpacity="0.55" />
@@ -107,7 +109,7 @@ export function SunArc({
         {clock(sunsetJD)} ↓
       </text>
       <text x={noon.x} y={noon.y - 6} textAnchor="middle" className="fill-ink-faint text-[9px] font-medium">
-        noon {clock((sunriseJD + sunsetJD) / 2)}
+        {i18n.hi ? 'मध्याह्न' : 'noon'} {clock((sunriseJD + sunsetJD) / 2)}
       </text>
     </svg>
   )

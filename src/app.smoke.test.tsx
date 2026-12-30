@@ -17,6 +17,8 @@ import { FestivalList } from './components/FestivalList'
 import { SettingsPanel } from './components/SettingsPanel'
 import { AboutPanel } from './components/AboutPanel'
 import { LocationPicker } from './components/LocationPicker'
+import { LanguageToggle } from './components/LanguageSwitch'
+import { I18nProvider } from './i18n'
 import { computePanchangaCached } from './lib/panchanga/compute'
 import { festivalsFor } from './lib/panchanga/festivals'
 import { DEFAULT_PREFERENCES } from './state/usePreferences'
@@ -54,10 +56,73 @@ function text(html: string): string {
 }
 
 describe('rendering', () => {
-  it('renders the whole app', () => {
+  it('asks for a language on first launch', () => {
     const html = renderToString(<App />)
-    expect(html).toContain('Panchang')
-    expect(html.length).toBeGreaterThan(2000)
+    expect(html).toContain('Choose your language')
+    expect(html).toContain('अपनी भाषा चुनें')
+    expect(html).toContain('हिन्दी')
+  })
+
+  it('renders the language toggle', () => {
+    const html = renderToString(
+      <I18nProvider lang="en">
+        <LanguageToggle lang="en" onChange={() => {}} label="Language" />
+      </I18nProvider>,
+    )
+    expect(html).toContain('English')
+    expect(html).toContain('हिन्दी')
+  })
+
+  it('renders the day view in Hindi with Devanagari numerals and names', () => {
+    const html = text(
+      renderToString(
+        <I18nProvider lang="hi">
+          <TodayView panchanga={panchanga} festivals={festivals} showDevanagari hour12={false} />
+        </I18nProvider>,
+      ),
+    )
+    expect(html).toContain('सूर्योदय')
+    expect(html).toContain('सूर्यास्त')
+    expect(html).toContain('राहु काल')
+    expect(html).toContain('ब्रह्म मुहूर्त')
+    expect(html).toContain('पंचांग के पाँच अंग')
+    expect(html).toContain(panchanga.nakshatra.deva)
+    expect(html).toContain('मकर सङ्क्रान्ति')
+    // Times use Devanagari digits.
+    expect(html).toMatch(/[०-९]{2}:[०-९]{2}/)
+    expect(html).not.toContain('Sunrise')
+  })
+
+  it('renders the other views in Hindi', () => {
+    const wrap = (el: React.ReactElement) =>
+      text(renderToString(<I18nProvider lang="hi">{el}</I18nProvider>))
+    expect(
+      wrap(
+        <MonthView
+          place={PLACE}
+          date={DATE}
+          onSelectDate={() => {}}
+          ayanamsa="lahiri"
+          purnimanta={false}
+          hour12={false}
+          showDevanagari
+        />,
+      ),
+    ).toContain('जनवरी')
+    expect(
+      wrap(
+        <MuhuratFinder
+          place={PLACE}
+          date={DATE}
+          onSelectDate={() => {}}
+          ayanamsa="lahiri"
+          hour12={false}
+          showDevanagari
+        />,
+      ),
+    ).toContain('मुहूर्त खोजें')
+    expect(wrap(<SettingsPanel prefs={DEFAULT_PREFERENCES} onUpdate={() => {}} onSetPlace={() => {}} onSetCity={() => {}} />)).toContain('सेटिंग्स')
+    expect(wrap(<AboutPanel />)).toContain('यह पंचांग कैसे गणित होता है')
   })
 
   it('renders the day view with the five limbs', () => {

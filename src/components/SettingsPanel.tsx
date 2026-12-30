@@ -6,6 +6,16 @@ import { AYANAMSA_SYSTEMS, type AyanamsaSystem } from '../lib/astro/ayanamsa'
 import { type Place, type Preferences } from '../state/usePreferences'
 import { LocationPicker } from './LocationPicker'
 import type { City } from '../lib/location/cities'
+import { useI18n } from '../i18n'
+import { LanguageToggle } from './LanguageSwitch'
+
+const AYANAMSA_KEYS = {
+  lahiri: 'ayLahiri',
+  raman: 'ayRaman',
+  krishnamurti: 'ayKP',
+  'fagan-bradley': 'ayFagan',
+  tropical: 'ayTropical',
+} as const
 
 export function SettingsPanel({
   prefs,
@@ -18,23 +28,31 @@ export function SettingsPanel({
   onSetPlace: (place: Place) => void
   onSetCity: (city: City) => void
 }) {
+  const i18n = useI18n()
+  const { t: tr } = i18n
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="heading text-3xl">Settings</h2>
+        <h2 className="heading text-3xl">{tr('settings')}</h2>
         <p className="mt-0.5 text-xs text-ink0">
-          These choices affect how the panchang is computed and displayed.
+          {tr('settingsSub')}
         </p>
       </div>
 
+      {/* Language */}
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
+        <h3 className="font-display text-lg font-semibold text-ink">{tr('language')}</h3>
+        <LanguageToggle lang={i18n.lang} onChange={(l) => onUpdate('lang', l)} label={tr('language')} />
+      </section>
+
       {/* Location */}
       <section className="card p-4">
-        <h3 className="mb-3 font-display text-lg font-semibold text-ink">Location</h3>
+        <h3 className="mb-3 font-display text-lg font-semibold text-ink">{tr('location')}</h3>
         <div className="flex flex-wrap items-center gap-3">
           <LocationPicker place={prefs.place} onSelectCity={onSetCity} onSelectPlace={onSetPlace} />
           <div className="text-xs text-ink0">
             <p>
-              {prefs.place.latitude.toFixed(4)}°, {prefs.place.longitude.toFixed(4)}°
+              {i18n.num(prefs.place.latitude.toFixed(4))}°, {i18n.num(prefs.place.longitude.toFixed(4))}°
             </p>
             <p className="mt-0.5">
               {prefs.place.zone} · {prefs.place.country ?? '—'}
@@ -45,12 +63,9 @@ export function SettingsPanel({
 
       {/* Ayanamsa */}
       <section className="card p-4">
-        <h3 className="font-display text-lg font-semibold text-ink">Ayanamsa</h3>
+        <h3 className="font-display text-lg font-semibold text-ink">{tr('ayanamsa')}</h3>
         <p className="mt-0.5 text-xs leading-relaxed text-ink0">
-          The offset between the tropical and sidereal zodiacs. It shifts every nakshatra, yoga and
-          rashi, and every festival date that depends on them. The <strong>tithi</strong> and
-          <strong> karana</strong> are unaffected — they depend on a difference of longitudes, in
-          which the offset cancels.
+          {tr('ayanamsaDesc')}
         </p>
         <div className="mt-3 space-y-1.5">
           {(Object.keys(AYANAMSA_SYSTEMS) as AyanamsaSystem[]).map((key) => {
@@ -73,10 +88,10 @@ export function SettingsPanel({
                   className="mt-0.5 h-3.5 w-3.5 accent-saffron-600"
                 />
                 <span className="min-w-0">
-                  <span className="block text-sm text-ink">{sys.label}</span>
+                  <span className="block text-sm text-ink">{tr(AYANAMSA_KEYS[key])}</span>
                   <span className="block text-[11px] text-ink0">
-                    {sys.base.toFixed(5)}° at J2000
-                    {key === 'lahiri' && ' — the Government of India / Rashtriya Panchang standard'}
+                    {tr('atJ2000', { v: sys.base.toFixed(5) })}
+                    {key === 'lahiri' && tr('lahiriNote')}
                   </span>
                 </span>
               </label>
@@ -87,16 +102,14 @@ export function SettingsPanel({
 
       {/* Month convention */}
       <section className="card p-4">
-        <h3 className="font-display text-lg font-semibold text-ink">Lunar month convention</h3>
+        <h3 className="font-display text-lg font-semibold text-ink">{tr('monthConvention')}</h3>
         <p className="mt-0.5 text-xs leading-relaxed text-ink0">
-          In the <strong>Amanta</strong> system the month begins at the new moon; in{' '}
-          <strong>Purnimanta</strong> it begins at the full moon, so the dark fortnight carries the
-          next month&rsquo;s name. The astronomy is identical — only the label changes.
+          {tr('monthConventionDesc')}
         </p>
         <div className="mt-3 flex gap-2">
           {([
-            ['amanta', 'Amanta', 'Month begins at the new moon'],
-            ['purnimanta', 'Purnimanta', 'Month begins at the full moon'],
+            ['amanta', tr('amanta'), tr('amantaHint')],
+            ['purnimanta', tr('purnimanta'), tr('purnimantaHint')],
           ] as const).map(([key, label, hint]) => (
             <button
               key={key}
@@ -117,18 +130,19 @@ export function SettingsPanel({
 
       {/* Display */}
       <section className="card p-4">
-        <h3 className="mb-3 font-display text-lg font-semibold text-ink">Display</h3>
+        <h3 className="mb-3 font-display text-lg font-semibold text-ink">{tr('display')}</h3>
         <div className="space-y-2.5">
           <label className="flex cursor-pointer items-center justify-between gap-3">
             <span>
-              <span className="block text-sm text-ink">Show Devanagari</span>
+              <span className="block text-sm text-ink">{tr('showDeva')}</span>
               <span className="block text-[11px] text-ink0">
-                Display the Sanskrit names alongside the romanised ones.
+                {i18n.hi ? tr('showDevaHintHi') : tr('showDevaHint')}
               </span>
             </span>
             <input
               type="checkbox"
-              checked={prefs.showDevanagari}
+              checked={prefs.showDevanagari || i18n.hi}
+              disabled={i18n.hi}
               onChange={(e) => onUpdate('showDevanagari', e.target.checked)}
               className="h-4 w-4 shrink-0 accent-saffron-600"
             />
@@ -136,9 +150,9 @@ export function SettingsPanel({
 
           <label className="flex cursor-pointer items-center justify-between gap-3">
             <span>
-              <span className="block text-sm text-ink">12-hour clock</span>
+              <span className="block text-sm text-ink">{tr('clock12')}</span>
               <span className="block text-[11px] text-ink0">
-                Show times as 6:09 AM rather than 06:09.
+                {tr('clock12Hint')}
               </span>
             </span>
             <input
@@ -153,11 +167,9 @@ export function SettingsPanel({
 
       {/* Data */}
       <section className="card p-4">
-        <h3 className="mb-2 font-display text-lg font-semibold text-ink">Data &amp; privacy</h3>
+        <h3 className="mb-2 font-display text-lg font-semibold text-ink">{tr('dataPrivacy')}</h3>
         <p className="text-xs leading-relaxed text-ink0">
-          Everything is computed in your browser — the panchang is never sent anywhere. Your
-          preferences are stored in this browser&rsquo;s local storage, and the current date and
-          place are reflected in the address bar so the view can be shared or bookmarked.
+          {tr('dataPrivacyDesc')}
         </p>
         <button
           type="button"
@@ -167,7 +179,7 @@ export function SettingsPanel({
           }}
           className="btn-outline mt-3 text-xs"
         >
-          Reset all settings
+          {tr('resetSettings')}
         </button>
       </section>
     </div>

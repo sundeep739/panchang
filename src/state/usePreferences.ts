@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AyanamsaSystem } from '../lib/astro/ayanamsa'
 import { zoneFor } from '../lib/location/timezone'
 import { CITIES, type City } from '../lib/location/cities'
+import { createI18n, type I18n, type Lang } from '../i18n'
 
 export interface Place {
   /** Display name, e.g. "New Delhi". */
@@ -33,6 +34,8 @@ export interface Preferences {
   showDevanagari: boolean
   /** 12- or 24-hour clock. */
   hour12: boolean
+  /** Interface language; null until the user has chosen one. */
+  lang: Lang | null
 }
 
 const STORAGE_KEY = 'panchang.preferences.v1'
@@ -53,6 +56,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   purnimanta: false,
   showDevanagari: true,
   hour12: false,
+  lang: null,
 }
 
 /** Today as an ISO date in the *browser's* local timezone. */
@@ -71,24 +75,23 @@ export function parseISO(iso: string): { year: number; month: number; day: numbe
 }
 
 /** Format an ISO date as "21 October 2026". */
-export function formatISO(iso: string, style: 'long' | 'medium' | 'short' = 'long'): string {
+export function formatISO(iso: string, style: 'long' | 'medium' | 'short' = 'long', i18n: I18n = createI18n('en')): string {
   const { year, month, day } = parseISO(iso)
-  const months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
-  ]
-  if (style === 'short') return `${day} ${months[month - 1].slice(0, 3)}`
-  if (style === 'medium') return `${day} ${months[month - 1]} ${year}`
-  return `${day} ${months[month - 1]} ${year}`
+  const name = i18n.month(month)
+  if (style === 'short') return `${i18n.num(day)} ${i18n.hi ? name : name.slice(0, 3)}`
+  return `${i18n.num(day)} ${name} ${i18n.num(year)}`
 }
 
 /** The weekday name for an ISO date. */
-export function weekdayName(iso: string): string {
+export function weekdayName(iso: string, i18n: I18n = createI18n('en')): string {
   const { year, month, day } = parseISO(iso)
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-US', {
-    weekday: 'long',
-    timeZone: 'UTC',
-  })
+  return i18n.weekday(new Date(Date.UTC(year, month - 1, day)).getUTCDay())
+}
+
+/** The short weekday name for an ISO date. */
+export function weekdayShort(iso: string, i18n: I18n = createI18n('en')): string {
+  const { year, month, day } = parseISO(iso)
+  return i18n.weekdayShort(new Date(Date.UTC(year, month - 1, day)).getUTCDay())
 }
 
 /** Shift an ISO date by a number of days. */
@@ -216,9 +219,8 @@ export function usePreferences() {
 }
 
 /** Format a span given in days (a JD difference) as "10h 20m". */
-export function formatDuration(days: number): string {
-  const totalMinutes = Math.round(days * 1440)
-  return `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
+export function formatDuration(days: number, i18n: I18n = createI18n('en')): string {
+  return i18n.duration(days)
 }
 
 /** Format a Julian Day as a clock time, honouring the 12/24-hour preference. */
@@ -237,3 +239,4 @@ export function formatClock(jd: number, zone: string, hour12: boolean): string {
   const dayPeriod = get('dayPeriod')
   return hour12 ? `${hour}:${minute} ${dayPeriod}`.trim() : `${hour}:${minute}`
 }
+

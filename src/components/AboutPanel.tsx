@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n'
+
 /**
  * The About panel — how the panchang is computed, and what the numbers mean.
  *
@@ -5,7 +7,7 @@
  * is stated. It documents the sources, the conventions and the known limits.
  */
 
-export function AboutPanel() {
+function AboutEnglish() {
   return (
     <div className="space-y-6">
       <div>
@@ -133,6 +135,129 @@ export function AboutPanel() {
           If a festival date here differs from your tradition&rsquo;s panchang, your tradition may
           be using a different rule — that is a real and interesting disagreement, not necessarily
           an error.
+        </p>
+      </section>
+    </div>
+  )
+}
+
+export function AboutPanel() {
+  return useI18n().hi ? <AboutHindi /> : <AboutEnglish />
+}
+
+function AboutHindi() {
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="heading text-3xl">यह पंचांग कैसे गणित होता है</h2>
+        <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+          यहाँ का प्रत्येक मान सूर्य और चन्द्रमा की स्थितियों से खगोलीय रूप से निकाला गया है।
+          कुछ भी किसी सारणी से नहीं लिया गया।
+        </p>
+      </div>
+
+      <section className="card p-5">
+        <h3 className="font-display text-lg font-semibold text-ink">पंचांग के पाँच अंग</h3>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          <strong>पाँच अंग</strong> हैं — तिथि, नक्षत्र, योग, करण और वार। सभी चुने हुए स्थान पर{' '}
+          <strong>सूर्योदय के समय</strong> की स्थिति में बताए जाते हैं, क्योंकि हिन्दू दिन सूर्योदय से
+          सूर्योदय तक चलता है। प्रत्येक अंग की समाप्ति का समय सम्बन्धित कोण पर द्विभाजन विधि से निकाला
+          जाता है।
+        </p>
+        <dl className="mt-3 space-y-2.5 text-sm">
+          <div>
+            <dt className="font-medium text-saffron-700">तिथि</dt>
+            <dd className="text-ink-soft">
+              चान्द्र मास का तीसवाँ भाग: सूर्य से चन्द्रमा की दूरी का प्रत्येक 12°। तिथि देशान्तरों का{' '}
+              <em>अन्तर</em> है, इसलिए अयनांश कट जाता है — आप कोई भी अयनांश चुनें, तिथि वही रहती है।
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-saffron-700">नक्षत्र</dt>
+            <dd className="text-ink-soft">
+              27 चान्द्र नक्षत्र, प्रत्येक निरयन वृत्त का 13°20′, जो चार पादों में बँटा है। चन्द्रमा
+              प्रायः एक दिन में एक नक्षत्र पार करता है।
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-saffron-700">योग</dt>
+            <dd className="text-ink-soft">
+              सूर्य और चन्द्रमा के देशान्तरों का योग, जो 13°20′ के 27 बराबर भागों में बँटा है।
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-saffron-700">करण</dt>
+            <dd className="text-ink-soft">
+              आधी तिथि, अर्थात् लगभग 12 घंटे। सात चर करण मास में आठ बार दोहराए जाते हैं और चार स्थिर
+              करण उन्हें पूर्ण करते हैं। अशुभ विष्टि (भद्रा) चिह्नित की जाती है।
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-saffron-700">वार</dt>
+            <dd className="text-ink-soft">सप्ताह का दिन, सूर्योदय से जुड़ा हुआ।</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="card p-5">
+        <h3 className="font-display text-lg font-semibold text-ink">स्रोत एवं परम्पराएँ</h3>
+        <ul className="mt-2 space-y-2 text-sm leading-relaxed text-ink-soft">
+          <li>
+            <strong>पंचांग-गणना।</strong> astronomy-engine (MIT)। सूर्य और चन्द्रमा के आभासी क्रान्तिवृत्तीय
+            देशान्तर 1900–2100 में Swiss Ephemeris से कुछ चाप-सेकण्ड के भीतर मेल खाते हैं।
+          </li>
+          <li>
+            <strong>अयनांश।</strong> लाहिरी (चित्रा-पक्ष), J2000 पर 23.85709° — भारत की पंचांग सुधार समिति द्वारा
+            अपनाया गया और राष्ट्रीय पंचांग में प्रयुक्त मान। वार्षिक अयन-गति IAU-2006 के अनुसार 50.29″ है।
+          </li>
+          <li>
+            <strong>सूर्योदय एवं सूर्यास्त।</strong> वायुमण्डलीय अपवर्तन (~34′) और सूर्य के अर्धव्यास (~16′)
+            सहित, यानी वास्तविक क्षितिज से ~0°50′ नीचे का आभासी क्षितिज — द्रिक पंचांग और राष्ट्रीय पंचांग की
+            परिपाटी।
+          </li>
+          <li>
+            <strong>पर्व।</strong> धर्मसिन्धु और निर्णयसिन्धु के शास्त्रीय नियम-प्रकारों पर आधारित। दिन तय
+            करने वाला नियम सदैव सूर्योदय की तिथि नहीं होता — जैसे दीपावली प्रदोष पर आधारित है, इसलिए
+            कुछ वर्षों में उस दिन सूर्योदय की तिथि चतुर्दशी होती है।
+          </li>
+        </ul>
+      </section>
+
+      <section className="card p-5">
+        <h3 className="font-display text-lg font-semibold text-ink">सीमाएँ</h3>
+        <ul className="mt-2 space-y-2 text-sm leading-relaxed text-ink-soft">
+          <li>
+            <strong>चन्द्रमा ही सीमा है।</strong> सूर्य की स्थिति चाप-सेकण्ड के अंश तक सटीक है; चन्द्रमा की लगभग
+            एक चाप-मिनट तक। इसलिए तिथि-समाप्ति में कुछ सेकण्ड की अनिश्चितता रहती है — प्रकाशित पंचांग से
+            एक मिनट का अन्तर हो सकता है।
+          </li>
+          <li>
+            <strong>सीमा-रेखा के मामले।</strong> नक्षत्र या राशि की सीमा से डिग्री के अंश भर दूर कोई ग्रह दोनों
+            ओर गिना जा सकता है; अयनांश-विवाद समय नहीं बदलता, केवल ऐसे नाम बदलता है।
+          </li>
+          <li>
+            <strong>छोटी तिथियों वाले वर्ष।</strong> जब कोई तिथि किसी दिन के सूर्योदय को नहीं छूती, तो पर्व
+            सूर्योदय-नियम पर लौट आता है ताकि लुप्त न हो — पर ऐसे दुर्लभ दिनों में कुछ प्रकाशित पंचांगों से
+            एक दिन का अन्तर हो सकता है।
+          </li>
+          <li>
+            <strong>1983 का क्षय मास।</strong> 1950–2100 का एकमात्र क्षय मास विशेष रूप से नहीं सँभाला गया,
+            इसलिए उसके माघ के पर्व अनुपस्थित हैं।
+          </li>
+        </ul>
+      </section>
+
+      <section className="card p-5">
+        <h3 className="font-display text-lg font-semibold text-ink">सत्यापन</h3>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          इंजन की जाँच द्रिक पंचांग और प्रोकेरला के प्रकाशित मानों से की गई है — नई दिल्ली, मुम्बई, कोलकाता,
+          चेन्नई, बेंगलुरु, तिरुवनन्तपुरम, उज्जैन, वाराणसी, लन्दन, न्यूयॉर्क, टोरंटो, दुबई, सिंगापुर, सिडनी
+          आदि के लिए — सूर्योदय-सूर्यास्त 45 सेकण्ड के भीतर और प्रत्येक तिथि, नक्षत्र, योग व करण की समाप्ति
+          दो मिनट के भीतर।
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+          यदि यहाँ किसी पर्व की तिथि आपकी परम्परा के पंचांग से भिन्न हो, तो सम्भव है आपकी परम्परा कोई अन्य
+          नियम अपनाती हो — यह वास्तविक और रोचक मतभेद है, आवश्यक नहीं कि त्रुटि हो।
         </p>
       </section>
     </div>

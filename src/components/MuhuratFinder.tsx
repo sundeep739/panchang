@@ -8,9 +8,11 @@
 
 import { useMemo, useState } from 'react'
 import { computePanchangaCached } from '../lib/panchanga/compute'
-import { formatClock, formatISO, parseISO, shiftDate, weekdayName } from '../state/usePreferences'
+import { formatClock, formatISO, parseISO, shiftDate, weekdayShort } from '../state/usePreferences'
 import type { Place } from '../state/usePreferences'
 import { QualityChip, Segmented, EmptyState } from './ui'
+import { useI18n } from '../i18n'
+import { tithiDeva } from '../lib/panchanga/names'
 
 /**
  * The activities people look up muhurtas for, and the windows that suit
@@ -148,6 +150,9 @@ export function MuhuratFinder({
   hour12: boolean
   showDevanagari: boolean
 }) {
+  const i18n = useI18n()
+  const { t: tr, hi } = i18n
+  const showDeva = showDevanagari && !hi
   const [activityId, setActivityId] = useState('any')
   const [days, setDays] = useState(15)
   const activity = ACTIVITIES.find((a) => a.id === activityId)!
@@ -186,7 +191,7 @@ export function MuhuratFinder({
       if (activity.nakshatraQuality === 'good') {
         if (GOOD_NAKSHATRAS.has(p.nakshatra.name)) {
           score += 15
-          reasons.push(`${p.nakshatra.name} is a favourable nakshatra`)
+          reasons.push(tr('reasonNakshatra', { name: hi ? p.nakshatra.deva : p.nakshatra.name }))
         } else {
           score -= 8
         }
@@ -194,45 +199,45 @@ export function MuhuratFinder({
       if (activity.tithiQuality === 'good') {
         if (GOOD_TITHIS.has(p.tithi.name)) {
           score += 12
-          reasons.push(`${p.tithi.name} is an auspicious tithi`)
+          reasons.push(tr('reasonTithi', { name: hi ? tithiDeva(p.tithi.indexInPaksha, p.tithi.paksha) : p.tithi.name }))
         } else {
           score -= 8
         }
       }
       if (p.masa.isAdhika) {
         score -= 5
-        reasons.push('Falls in an Adhika (leap) month')
+        reasons.push(tr('reasonAdhika'))
       }
       // A day with a long tithi (vriddhi) is less crisp for new beginnings.
       if (p.isVriddhi) {
         score -= 3
-        reasons.push('The tithi is repeated from the previous day')
+        reasons.push(tr('reasonVriddhi'))
       }
 
       out.push({
         iso,
         score,
         reasons,
-        windows: matched.map((w) => ({ name: w.name, start: w.startJD, end: w.endJD, id: w.id })),
-        tithi: `${p.tithi.paksha === 'shukla' ? 'Shukla' : 'Krishna'} ${p.tithi.name}`,
-        nakshatra: p.nakshatra.name,
+        windows: matched.map((w) => ({ name: i18n.muhurtaName(w.id, w.name, w.deva), start: w.startJD, end: w.endJD, id: w.id })),
+        tithi: `${i18n.paksha(p.tithi.paksha)} ${hi ? tithiDeva(p.tithi.indexInPaksha, p.tithi.paksha) : p.tithi.name}`,
+        nakshatra: hi ? p.nakshatra.deva : p.nakshatra.name,
         paksha: p.tithi.paksha,
         isAdhika: p.masa.isAdhika,
       })
     }
 
     return out.sort((a, b) => b.score - a.score).slice(0, 12)
-  }, [date, days, place.latitude, place.longitude, place.zone, ayanamsa, activity])
+  }, [date, days, place.latitude, place.longitude, place.zone, ayanamsa, activity, i18n])
 
-  const clock = (jd: number) => formatClock(jd, place.zone, hour12)
+  const clock = (jd: number) => i18n.num(formatClock(jd, place.zone, hour12))
   const best = results[0]?.score ?? 1
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="heading text-3xl">Find a muhurta</h2>
+        <h2 className="heading text-3xl">{tr('findMuhurta')}</h2>
         <p className="mt-1 text-sm text-ink-muted">
-          Pick what you&rsquo;re planning, and the coming days are ranked by how well they suit it.
+          {tr('findMuhurtaSub')}
         </p>
       </div>
 
@@ -252,17 +257,17 @@ export function MuhuratFinder({
                   : 'border-line bg-white/80 shadow-soft hover:-translate-y-px hover:border-line-strong'
               }`}
             >
-              <span className={`block text-sm font-semibold ${on ? 'text-saffron-800' : 'text-ink'}`}>{a.label}</span>
-              {showDevanagari && <span className="deva block text-xs text-ink-muted">{a.deva}</span>}
+              <span className={`block text-sm font-semibold ${on ? 'text-saffron-800' : 'text-ink'}`}>{i18n.activityLabel(a.id, a.label)}</span>
+              {showDeva && <span className="deva block text-xs text-ink-muted">{a.deva}</span>}
             </button>
           )
         })}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper-deep/70 px-4 py-3">
-        <p className="max-w-xl text-sm leading-relaxed text-ink-soft">{activity.note}</p>
+        <p className="max-w-xl text-sm leading-relaxed text-ink-soft">{i18n.activityNote(activity.id, activity.note)}</p>
         <Segmented
-          options={[7, 15, 30, 60].map((d) => ({ value: d, label: `${d} days` }))}
+          options={[7, 15, 30, 60].map((d) => ({ value: d, label: tr('daysN', { n: d }) }))}
           value={days}
           onChange={setDays}
         />
@@ -270,7 +275,7 @@ export function MuhuratFinder({
 
       {/* Results */}
       {results.length === 0 ? (
-        <EmptyState>No qualifying days in the next {days} days.</EmptyState>
+        <EmptyState>{tr('noQualifying', { n: days })}</EmptyState>
       ) : (
         <ol className="space-y-3">
           {results.map((r, i) => {
@@ -285,20 +290,20 @@ export function MuhuratFinder({
                       }`}
                     >
                       <span className="text-[10px] font-semibold uppercase leading-none opacity-80">
-                        {weekdayName(r.iso).slice(0, 3)}
+                        {weekdayShort(r.iso, i18n)}
                       </span>
-                      <span className="font-display text-lg font-semibold leading-tight">{parseISO(r.iso).day}</span>
+                      <span className="font-display text-lg font-semibold leading-tight">{i18n.num(parseISO(r.iso).day)}</span>
                     </span>
                     <span>
                       <span className="flex items-center gap-2 font-semibold text-ink group-hover:text-saffron-700">
-                        {formatISO(r.iso, 'medium')}
-                        {i === 0 && <QualityChip quality="auspicious">Best match</QualityChip>}
+                        {formatISO(r.iso, 'medium', i18n)}
+                        {i === 0 && <QualityChip quality="auspicious">{tr('bestMatch')}</QualityChip>}
                       </span>
                       <span className="block text-xs text-ink-muted">
                         <span className={r.paksha === 'shukla' ? 'text-saffron-800' : 'text-night-600'}>{r.tithi}</span>
                         {' · '}
                         {r.nakshatra}
-                        {r.isAdhika && <span className="ml-1.5 rounded bg-night-50 px-1 text-[10px] text-night-600">Adhika</span>}
+                        {r.isAdhika && <span className="ml-1.5 rounded bg-night-50 px-1 text-[10px] text-night-600">{tr('adhikaShort')}</span>}
                       </span>
                     </span>
                   </button>
@@ -306,7 +311,7 @@ export function MuhuratFinder({
                     <div className="h-1.5 overflow-hidden rounded-full bg-paper-deep">
                       <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600" style={{ width: `${pct}%` }} />
                     </div>
-                    <p className="mt-1 text-right text-[10px] text-ink-muted">suitability</p>
+                    <p className="mt-1 text-right text-[10px] text-ink-muted">{tr('suitability')}</p>
                   </div>
                 </div>
 

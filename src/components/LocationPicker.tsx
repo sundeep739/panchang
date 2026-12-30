@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { searchCities, type City } from '../lib/location/cities'
 import { zoneFor } from '../lib/location/timezone'
 import type { Place } from '../state/usePreferences'
+import { useI18n } from '../i18n'
 
 export function LocationPicker({
   place,
@@ -16,6 +17,7 @@ export function LocationPicker({
   onSelectCity: (city: City) => void
   onSelectPlace: (place: Place) => void
 }) {
+  const { t: tr } = useI18n()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [locating, setLocating] = useState(false)
@@ -58,7 +60,7 @@ export function LocationPicker({
 
   const useMyLocation = () => {
     if (!navigator.geolocation) {
-      setGeoError('This browser does not support geolocation.')
+      setGeoError(tr('geoUnsupported'))
       return
     }
     setLocating(true)
@@ -68,7 +70,7 @@ export function LocationPicker({
         setLocating(false)
         const { latitude, longitude } = pos.coords
         onSelectPlace({
-          name: 'My location',
+          name: tr('myLocation'),
           latitude,
           longitude,
           zone: zoneFor(latitude, longitude),
@@ -79,9 +81,7 @@ export function LocationPicker({
       (err) => {
         setLocating(false)
         setGeoError(
-          err.code === err.PERMISSION_DENIED
-            ? 'Location permission was denied. Search for your city instead.'
-            : 'Could not determine your location. Search for your city instead.',
+          err.code === err.PERMISSION_DENIED ? tr('geoDenied') : tr('geoFailed'),
         )
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
@@ -92,11 +92,11 @@ export function LocationPicker({
     const latitude = Number(latInput)
     const longitude = Number(lonInput)
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-      setGeoError('Enter a valid latitude and longitude.')
+      setGeoError(tr('geoInvalid'))
       return
     }
     if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-      setGeoError('Latitude must be −90…90 and longitude −180…180.')
+      setGeoError(tr('geoRange'))
       return
     }
     onSelectPlace({
@@ -155,7 +155,7 @@ export function LocationPicker({
                 mode === 'search' ? 'bg-white text-ink shadow-soft' : 'text-ink-muted hover:text-ink'
               }`}
             >
-              Search
+              {tr('search')}
             </button>
             <button
               type="button"
@@ -164,7 +164,7 @@ export function LocationPicker({
                 mode === 'manual' ? 'bg-white text-ink shadow-soft' : 'text-ink-muted hover:text-ink'
               }`}
             >
-              Coordinates
+              {tr('coordinates')}
             </button>
           </div>
 
@@ -175,7 +175,7 @@ export function LocationPicker({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search for a city…"
+                placeholder={tr('searchCity')}
                 className="input mb-2"
                 autoComplete="off"
               />
@@ -189,7 +189,7 @@ export function LocationPicker({
                 <svg className="h-4 w-4 text-saffron-600" viewBox="0 0 20 20" fill="currentColor">
                   <path d="M10 1a1 1 0 011 1v1.06A7.002 7.002 0 0116.94 8H18a1 1 0 110 2h-1.06A7.002 7.002 0 019 16.94V18a1 1 0 11-2 0v-1.06A7.002 7.002 0 012.06 10H1a1 1 0 110-2h1.06A7.002 7.002 0 019 3.06V2a1 1 0 011-1z" />
                 </svg>
-                {locating ? 'Locating…' : 'Use my current location'}
+                {locating ? tr('locating') : tr('useMyLocation')}
               </button>
 
               {geoError && (
@@ -201,7 +201,7 @@ export function LocationPicker({
               <div className="max-h-72 overflow-y-auto">
                 {results.length === 0 ? (
                   <p className="px-2 py-6 text-center text-sm text-ink0">
-                    No city matches “{query}”. Try the Coordinates tab.
+                    {tr('noCity', { q: query })}
                   </p>
                 ) : (
                   <ul className="space-y-0.5">
@@ -230,7 +230,7 @@ export function LocationPicker({
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
-                  <span className="label">Latitude</span>
+                  <span className="label">{tr('latitude')}</span>
                   <input
                     type="number"
                     step="0.0001"
@@ -240,7 +240,7 @@ export function LocationPicker({
                   />
                 </label>
                 <label className="block">
-                  <span className="label">Longitude</span>
+                  <span className="label">{tr('longitude')}</span>
                   <input
                     type="number"
                     step="0.0001"
@@ -254,10 +254,10 @@ export function LocationPicker({
                 <p className="rounded-lg bg-kumkum-50 px-3 py-2 text-xs text-kumkum-700">{geoError}</p>
               )}
               <button type="button" onClick={applyManual} className="btn-primary w-full">
-                Use these coordinates
+                {tr('useCoords')}
               </button>
               <p className="text-[11px] leading-relaxed text-ink0">
-                The timezone is derived from the coordinates automatically.
+                {tr('tzAuto')}
               </p>
             </div>
           )}

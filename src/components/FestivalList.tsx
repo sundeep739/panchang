@@ -4,9 +4,10 @@
 
 import { useMemo, useState } from 'react'
 import { festivalsFor } from '../lib/panchanga/festivals'
-import { parseISO, shiftDate, weekdayName, todayISO } from '../state/usePreferences'
+import { parseISO, shiftDate, weekdayShort, todayISO } from '../state/usePreferences'
 import type { Place } from '../state/usePreferences'
 import { Segmented, EmptyState } from './ui'
+import { useI18n } from '../i18n'
 
 type Filter = 'all' | 'major' | 'observance' | 'regional'
 
@@ -23,6 +24,8 @@ export function FestivalList({
   ayanamsa: 'lahiri' | 'raman' | 'krishnamurti' | 'fagan-bradley' | 'tropical'
   purnimanta: boolean
 }) {
+  const i18n = useI18n()
+  const { t: tr, hi } = i18n
   const [filter, setFilter] = useState<Filter>('major')
   const { year } = parseISO(date)
 
@@ -88,11 +91,6 @@ export function FestivalList({
     return [...groups.entries()].sort((a, b) => a[0] - b[0])
   }, [filtered])
 
-  const MONTHS = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
-  ]
-
   const counts = {
     all: events.length,
     major: events.filter((e) => e.kind === 'major').length,
@@ -108,10 +106,9 @@ export function FestivalList({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="heading text-3xl">Festivals in {year}</h2>
+          <h2 className="heading text-3xl">{tr('festivalsIn', { year })}</h2>
           <p className="mt-1 max-w-xl text-sm text-ink-muted">
-            Computed for {place.name}, each from the rule it is stated in — some by the sunrise
-            tithi, others by a particular muhurta window.
+            {tr('festivalsSub', { place: place.name })}
           </p>
         </div>
         <Segmented
@@ -119,8 +116,8 @@ export function FestivalList({
             value: f,
             label: (
               <>
-                {f === 'all' ? 'All' : f === 'major' ? 'Major' : f === 'observance' ? 'Monthly' : 'Regional'}{' '}
-                <span className="text-ink-faint">{counts[f]}</span>
+                {f === 'all' ? tr('fAll') : f === 'major' ? tr('fMajor') : f === 'observance' ? tr('fMonthly') : tr('fRegional')}{' '}
+                <span className="text-ink-faint">{i18n.num(counts[f])}</span>
               </>
             ),
           }))}
@@ -130,13 +127,13 @@ export function FestivalList({
       </div>
 
       {byMonth.length === 0 ? (
-        <EmptyState>Nothing to show for this filter.</EmptyState>
+        <EmptyState>{tr('nothingToShow')}</EmptyState>
       ) : (
         <div className="space-y-7">
           {byMonth.map(([month, list]) => (
             <section key={month}>
               <h3 className="mb-2.5 flex items-center gap-3 font-display text-lg font-semibold text-ink">
-                {MONTHS[month - 1]}
+                {i18n.month(month)}
                 <span className="h-px flex-1 bg-line" />
               </h3>
               <div className="grid gap-2.5 sm:grid-cols-2">
@@ -159,24 +156,24 @@ export function FestivalList({
                               : 'bg-night-50 text-night-700'
                         }`}
                       >
-                        <span className="font-display text-xl font-semibold leading-none">{parseISO(e.iso).day}</span>
+                        <span className="font-display text-xl font-semibold leading-none">{i18n.num(parseISO(e.iso).day)}</span>
                         <span className="mt-0.5 text-[10px] font-semibold uppercase opacity-80">
-                          {weekdayName(e.iso).slice(0, 3)}
+                          {weekdayShort(e.iso, i18n)}
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <p className="truncate font-semibold text-ink">{e.name}</p>
+                          <p className="truncate font-semibold text-ink">{i18n.festivalName(e.name, e.deva)}</p>
                           {e.kind === 'regional' && e.region && (
-                            <span className="chip shrink-0 bg-amber-50 px-1.5 py-0 text-[10px] text-amber-800 ring-1 ring-amber-200">{e.region}</span>
+                            <span className="chip shrink-0 bg-amber-50 px-1.5 py-0 text-[10px] text-amber-800 ring-1 ring-amber-200">{i18n.region(e.region)}</span>
                           )}
                         </div>
-                        <p className="deva truncate text-xs text-saffron-700">{e.deva}</p>
-                        {e.note && <p className="mt-0.5 line-clamp-1 text-[11px] text-ink-muted">{e.note}</p>}
+                        {!hi && <p className="deva truncate text-xs text-saffron-700">{e.deva}</p>}
+                        {e.note && <p className="mt-0.5 line-clamp-1 text-[11px] text-ink-muted">{i18n.festivalNote(e.id, e.note)}</p>}
                       </div>
                       {away >= 0 && away <= 60 && (
                         <span className="shrink-0 rounded-full bg-paper-deep px-2 py-0.5 text-[10px] font-semibold text-ink-soft">
-                          {away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : `${away}d`}
+                          {away === 0 ? tr('today') : away === 1 ? tr('tomorrow') : `${i18n.num(away)}${hi ? ' दिन' : 'd'}`}
                         </span>
                       )}
                     </button>
