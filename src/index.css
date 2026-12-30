@@ -1,0 +1,195 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --surface: 16 18 40;
+    --surface-raised: 24 27 54;
+    --surface-high: 33 37 70;
+    --border: 48 53 92;
+    --text: 236 238 248;
+    --text-muted: 158 165 199;
+    --accent: 255 128 16;
+    --accent-soft: 255 158 60;
+  }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-indigo-950 text-slate-100 antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255, 128, 16, 0.12), transparent),
+      radial-gradient(ellipse 60% 40% at 90% 10%, rgba(99, 102, 241, 0.1), transparent);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  ::selection {
+    @apply bg-saffron-500/30 text-white;
+  }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-slate-700/60;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-slate-600;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-white/10 bg-white/[0.035] backdrop-blur-sm;
+  }
+
+  .card-hover {
+    @apply transition-colors duration-200 hover:border-white/20 hover:bg-white/[0.06];
+  }
+
+  .label {
+    @apply text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400;
+  }
+
+  .value {
+    @apply font-semibold text-slate-50;
+  }
+
+  .devanagari {
+    @apply font-deva;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium
+           transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-saffron-500 text-indigo-950 hover:bg-saffron-400
+           shadow-[0_2px_12px_-2px_rgba(255,128,16,0.5)];
+  }
+
+  .btn-ghost {
+    @apply btn text-slate-300 hover:bg-white/10 hover:text-white;
+  }
+
+  .btn-outline {
+    @apply btn border border-white/15 text-slate-200 hover:border-white/30 hover:bg-white/5;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm
+           text-slate-100 placeholder:text-slate-500 outline-none transition
+           focus:border-saffron-500/60 focus:bg-white/[0.07] focus:ring-2 focus:ring-saffron-500/15;
+  }
+
+  /* A time-range bar used in the muhurta timeline. */
+  .range-bar {
+    @apply absolute inset-y-0 rounded-lg;
+  }
+}
+
+/* Devanagari numerals and text render better with a slightly looser line-height. */
+.deva {
+  line-height: 1.65;
+}
+
+/* ---------------------------------------------------------------------------
+   Print
+   The panchang is often printed or saved as a PDF, so the printed page is
+   a first-class layout: white background, black text, and the chrome
+   (header nav, tab bar, footer) removed.
+   --------------------------------------------------------------------------- */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    background-image: none !important;
+  }
+
+  header {
+    position: static !important;
+    background: #fff !important;
+    border-bottom: 1px solid #ddd !important;
+    backdrop-filter: none !important;
+  }
+
+  .card {
+    border: 1px solid #ddd !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  /* Tailwind's dark-mode text colours need inverting for paper. */
+  .text-slate-50,
+  .text-slate-100,
+  .text-slate-200,
+  .text-slate-300,
+  .text-slate-400 {
+    color: #333 !important;
+  }
+  .text-slate-500,
+  .text-slate-600 {
+    color: #666 !important;
+  }
+  .text-saffron-200,
+  .text-saffron-300,
+  .text-amber-200\/90,
+  .text-indigo-200\/80 {
+    color: #333 !important;
+  }
+  .text-saffron-300\/80,
+  .text-saffron-300\/70 {
+    color: #555 !important;
+  }
+
+  .label {
+    color: #777 !important;
+  }
+
+  /* The festival banner reads better as a plain bordered box on paper. */
+  .bg-gradient-to-br {
+    background: #fafafa !important;
+  }
+
+  /* Chips keep their meaning but lose their glow. */
+  .chip {
+    border: 1px solid #ccc !important;
+    background: #f4f4f4 !important;
+  }
+
+  a {
+    text-decoration: none;
+    color: #000 !important;
+  }
+}
