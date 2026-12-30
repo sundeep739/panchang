@@ -114,26 +114,26 @@ export function LocationPicker({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-left transition hover:border-white/20 hover:bg-white/[0.07]"
+        className="flex items-center gap-2 rounded-xl border border-line-strong bg-white shadow-soft px-3 py-2 text-left transition hover:border-saffron-300"
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <svg className="h-4 w-4 shrink-0 text-saffron-400" viewBox="0 0 20 20" fill="currentColor">
+        <svg className="h-4 w-4 shrink-0 text-saffron-600" viewBox="0 0 20 20" fill="currentColor">
           <path
             fillRule="evenodd"
             d="M10 2c-3.866 0-7 3.134-7 7 0 5.25 7 9 7 9s7-3.75 7-9c0-3.866-3.134-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"
             clipRule="evenodd"
           />
         </svg>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-slate-100">{place.name}</span>
-          <span className="block truncate text-[11px] text-slate-500">
+        <span className="min-w-0 max-w-[8rem] sm:max-w-[12rem]">
+          <span className="block truncate text-sm font-medium text-ink">{place.name}</span>
+          <span className="block truncate text-[11px] text-ink0">
             {place.state ? `${place.state}, ` : ''}
             {place.country ?? place.zone}
           </span>
         </span>
         <svg
-          className={`ml-1 h-4 w-4 shrink-0 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`ml-1 h-4 w-4 shrink-0 text-ink0 transition-transform ${open ? 'rotate-180' : ''}`}
           viewBox="0 0 20 20"
           fill="currentColor"
         >
@@ -146,13 +146,13 @@ export function LocationPicker({
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] animate-fade-up rounded-2xl border border-white/10 bg-indigo-950/95 p-3 shadow-2xl backdrop-blur-xl">
-          <div className="mb-3 flex gap-1 rounded-xl bg-white/[0.05] p-1">
+        <div className="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] animate-fade-up rounded-2xl border border-line bg-white p-3 shadow-lift">
+          <div className="mb-3 flex gap-1 rounded-xl bg-paper-deep p-1">
             <button
               type="button"
               onClick={() => setMode('search')}
               className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                mode === 'search' ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                mode === 'search' ? 'bg-white text-ink shadow-soft' : 'text-ink-muted hover:text-ink'
               }`}
             >
               Search
@@ -161,7 +161,7 @@ export function LocationPicker({
               type="button"
               onClick={() => setMode('manual')}
               className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                mode === 'manual' ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                mode === 'manual' ? 'bg-white text-ink shadow-soft' : 'text-ink-muted hover:text-ink'
               }`}
             >
               Coordinates
@@ -184,23 +184,23 @@ export function LocationPicker({
                 type="button"
                 onClick={useMyLocation}
                 disabled={locating}
-                className="mb-2 flex w-full items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-left text-sm text-slate-200 transition hover:bg-white/[0.06] disabled:opacity-50"
+                className="mb-2 flex w-full items-center gap-2 rounded-xl border border-line px-3 py-2 text-left text-sm text-ink-soft transition hover:bg-saffron-50 disabled:opacity-50"
               >
-                <svg className="h-4 w-4 text-saffron-400" viewBox="0 0 20 20" fill="currentColor">
+                <svg className="h-4 w-4 text-saffron-600" viewBox="0 0 20 20" fill="currentColor">
                   <path d="M10 1a1 1 0 011 1v1.06A7.002 7.002 0 0116.94 8H18a1 1 0 110 2h-1.06A7.002 7.002 0 019 16.94V18a1 1 0 11-2 0v-1.06A7.002 7.002 0 012.06 10H1a1 1 0 110-2h1.06A7.002 7.002 0 019 3.06V2a1 1 0 011-1z" />
                 </svg>
                 {locating ? 'Locating…' : 'Use my current location'}
               </button>
 
               {geoError && (
-                <p className="mb-2 rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                <p className="mb-2 rounded-lg bg-kumkum-50 px-3 py-2 text-xs text-kumkum-700">
                   {geoError}
                 </p>
               )}
 
               <div className="max-h-72 overflow-y-auto">
                 {results.length === 0 ? (
-                  <p className="px-2 py-6 text-center text-sm text-slate-500">
+                  <p className="px-2 py-6 text-center text-sm text-ink0">
                     No city matches “{query}”. Try the Coordinates tab.
                   </p>
                 ) : (
@@ -213,10 +213,10 @@ export function LocationPicker({
                             onSelectCity(city)
                             setOpen(false)
                           }}
-                          className="flex w-full items-baseline justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:bg-white/[0.07]"
+                          className="flex w-full items-baseline justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition hover:bg-saffron-50"
                         >
-                          <span className="truncate text-sm text-slate-100">{city.name}</span>
-                          <span className="shrink-0 truncate text-[11px] text-slate-500">
+                          <span className="truncate text-sm text-ink">{city.name}</span>
+                          <span className="shrink-0 truncate text-[11px] text-ink0">
                             {[city.state, city.country].filter(Boolean).join(', ')}
                           </span>
                         </button>
@@ -251,12 +251,12 @@ export function LocationPicker({
                 </label>
               </div>
               {geoError && (
-                <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{geoError}</p>
+                <p className="rounded-lg bg-kumkum-50 px-3 py-2 text-xs text-kumkum-700">{geoError}</p>
               )}
               <button type="button" onClick={applyManual} className="btn-primary w-full">
                 Use these coordinates
               </button>
-              <p className="text-[11px] leading-relaxed text-slate-500">
+              <p className="text-[11px] leading-relaxed text-ink0">
                 The timezone is derived from the coordinates automatically.
               </p>
             </div>

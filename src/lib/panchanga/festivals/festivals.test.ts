@@ -104,3 +104,26 @@ describe('festival engine sanity', () => {
     expect(f).toContain('diwali')
   })
 })
+
+describe('one day per festival', () => {
+  const D = { latitude: 28.6139, longitude: 77.209, zone: 'Asia/Kolkata' }
+  const daysWith = (id: string, year: number, month: number, from: number, to: number) => {
+    const out: number[] = []
+    for (let day = from; day <= to; day++) {
+      if (festivalsFor({ year, month, day, ...D }).some((f) => f.id === id)) out.push(day)
+    }
+    return out
+  }
+
+  it('places Maha Shivaratri in Phalguna (Purnimanta), once', () => {
+    expect(daysWith('maha_shivaratri', 2025, 2, 24, 28)).toEqual([26])
+    expect(daysWith('maha_shivaratri', 2027, 3, 4, 8)).toEqual([6])
+    // Not a month early, in Magha.
+    expect(daysWith('maha_shivaratri', 2027, 2, 2, 5)).toEqual([])
+  })
+
+  it('does not fire a window festival on two consecutive days', () => {
+    expect(daysWith('diwali', 2025, 10, 18, 22)).toEqual([20])
+    expect(daysWith('dhanteras', 2026, 11, 4, 8)).toEqual([6])
+  })
+})

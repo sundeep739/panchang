@@ -142,7 +142,7 @@ describe('rendering', () => {
         />,
       ),
     )
-    expect(html).toContain('January 2026')
+    expect(html).toMatch(/January.*2026/)
     // The day headers.
     for (const d of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) {
       expect(html).toContain(d)
@@ -164,7 +164,7 @@ describe('rendering', () => {
         />,
       ),
     )
-    expect(html).toContain('What are you planning?')
+    expect(html).toContain('Find a muhurta')
     expect(html).toContain('Marriage')
     expect(html).toContain('Brahma Muhurta')
   })

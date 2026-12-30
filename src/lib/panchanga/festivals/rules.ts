@@ -348,7 +348,8 @@ export const FESTIVAL_RULES: FestivalRule[] = [
     note: "Shiva's midnight birth — the Chaturdashi must pervade the Nishita Kaal.",
     tithi: 14,
     paksha: 'krishna',
-    masa: 'Magha',
+    // Phalguna Krishna 14 (Purnimanta) = Magha Krishna 14 (Amanta).
+    masa: 'Phalguna',
     excludeAdhika: true,
     window: 'nishita',
     pick: 'earlier',
@@ -373,15 +374,6 @@ export const FESTIVAL_RULES: FestivalRule[] = [
     tithi: 15,
     paksha: 'shukla',
     masa: 'Phalguna',
-    excludeAdhika: true,
-  },
-  {
-    id: 'rama_navami_2',
-    name: 'Rama Navami (Chaitra)',
-    deva: 'राम नवमी',
-    tithi: 9,
-    paksha: 'shukla',
-    masa: 'Chaitra',
     excludeAdhika: true,
   },
 

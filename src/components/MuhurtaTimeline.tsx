@@ -1,47 +1,35 @@
 /**
  * The muhurta timeline.
  *
- * A horizontal bar spanning the day (sunrise → next sunrise) with the
- * inauspicious windows overlaid, plus a list of the auspicious ones.
+ * A horizontal band spanning the Hindu day (two hours before sunrise →
+ * next sunrise) with every window laid on it, a "now" needle when the day
+ * is today, and the windows listed beneath grouped by quality.
  */
 
 import { useMemo, useState } from 'react'
-import type { Panchanga } from '../lib/panchanga/types'
+import { CircleCheck, CircleX, MoonStar } from 'lucide-react'
+import type { Panchanga, TimeWindow } from '../lib/panchanga/types'
 import { formatClock } from '../state/usePreferences'
-
-const QUALITY_STYLE = {
-  auspicious: {
-    bar: 'bg-emerald-400/70 border-emerald-300/40',
-    dot: 'bg-emerald-400',
-  },
-  inauspicious: {
-    bar: 'bg-rose-500/60 border-rose-400/40',
-    dot: 'bg-rose-400',
-  },
-  neutral: {
-    bar: 'bg-slate-400/50 border-slate-300/30',
-    dot: 'bg-slate-300',
-  },
-} as const
+import { QUALITY } from './ui'
 
 export function MuhurtaTimeline({
   panchanga,
   hour12,
   showDevanagari,
+  nowJD = null,
 }: {
   panchanga: Panchanga
   hour12: boolean
   showDevanagari: boolean
+  nowJD?: number | null
 }) {
   const [selected, setSelected] = useState<string | null>(null)
 
-  // The timeline must start *before* sunrise, because two of the most
-  // important windows — Brahma Muhurta and Pratah Sandhya — sit in the
-  // pre-dawn twilight. We start two hours before sunrise and run to the
-  // next sunrise, so the whole Hindu day is shown.
+  // Start before sunrise so Brahma Muhurta and Pratah Sandhya are visible.
   const start = panchanga.sunriseJD - 2 / 24
   const end = panchanga.sunriseJD + 1
   const span = end - start
+  const pos = (jd: number) => ((jd - start) / span) * 100
 
   const windows = useMemo(
     () =>
@@ -55,176 +43,197 @@ export function MuhurtaTimeline({
     [panchanga.muhurta, start, end, span],
   )
 
-  const auspicious = windows.filter((w) => w.quality === 'auspicious')
-  const inauspicious = windows.filter((w) => w.quality === 'inauspicious')
-  const neutral = windows.filter((w) => w.quality === 'neutral')
-
-  // The hour ticks, positioned by clock time rather than by index.
   const ticks = useMemo(() => {
     const out: Array<{ left: number; label: string }> = []
-    // Walk the timeline in 2-hour steps, aligned to the local clock.
-    const firstHour = Math.ceil(((start - panchanga.midnightJD) * 24) / 2) * 2
-    for (let h = firstHour; h <= 28; h += 2) {
+    const firstHour = Math.ceil(((start - panchanga.midnightJD) * 24) / 3) * 3
+    for (let h = firstHour; h <= 33; h += 3) {
       const jd = panchanga.midnightJD + h / 24
       if (jd < start || jd > end) continue
-      out.push({
-        left: ((jd - start) / span) * 100,
-        label: formatClock(jd, panchanga.zone, hour12),
-      })
+      out.push({ left: ((jd - start) / span) * 100, label: formatClock(jd, panchanga.zone, hour12) })
     }
     return out
   }, [start, end, span, panchanga.midnightJD, panchanga.zone, hour12])
 
   const clock = (jd: number) => formatClock(jd, panchanga.zone, hour12)
+  const showNow = nowJD !== null && nowJD >= start && nowJD <= end
+  const sel = windows.find((w) => w.id === selected) ?? null
+
+  // Inauspicious windows sit on the upper lane, the rest on the lower lane,
+  // so overlapping windows (e.g. Godhuli and Sayahna Sandhya) stay legible.
+  const lane = (w: TimeWindow) => (w.quality === 'inauspicious' ? 'top-1.5' : 'bottom-1.5')
 
   return (
     <div className="space-y-4">
-      {/* The bar */}
       <div className="card p-4">
-        <div className="relative h-11 overflow-hidden rounded-xl bg-white/[0.04]">
-          {/* Daylight band */}
+        <div className="relative h-16 overflow-hidden rounded-xl bg-night-900/90">
+          {/* Daylight */}
           <div
-            className="absolute inset-y-0 bg-gradient-to-r from-amber-400/10 via-amber-300/15 to-amber-400/10"
-            style={{
-              left: `${((panchanga.sunsetJD - start) / span) * 100}%`,
-              width: `${((panchanga.sunsetJD - panchanga.sunriseJD) / span) * 100}%`,
-            }}
+            className="absolute inset-y-0 bg-gradient-to-r from-saffron-200 via-amber-50 to-saffron-200"
+            style={{ left: `${pos(panchanga.sunriseJD)}%`, width: `${pos(panchanga.sunsetJD) - pos(panchanga.sunriseJD)}%` }}
           />
-          {/* Sunrise / sunset markers */}
-          <div className="absolute inset-y-0 w-px bg-amber-300/50" style={{ left: '0%' }} />
-          <div
-            className="absolute inset-y-0 w-px bg-amber-300/50"
-            style={{ left: `${((panchanga.sunsetJD - start) / span) * 100}%` }}
-          />
-
           {windows.map((w) => {
-            const style = QUALITY_STYLE[w.quality]
-            const isSelected = selected === w.id
+            const isSel = selected === w.id
             return (
               <button
                 key={w.id}
                 type="button"
-                onClick={() => setSelected(isSelected ? null : w.id)}
+                onClick={() => setSelected(isSel ? null : w.id)}
                 title={`${w.name}: ${clock(w.startJD)} – ${clock(w.endJD)}`}
-                className={`range-bar border transition-all ${
-                  style.bar
-                } ${isSelected ? 'z-20 scale-y-125 ring-2 ring-white/40' : 'z-10 hover:scale-y-110'}`}
-                style={{ left: `${w.left}%`, width: `${Math.max(w.width, 0.6)}%` }}
                 aria-label={`${w.name}, ${clock(w.startJD)} to ${clock(w.endJD)}`}
+                className={`absolute h-6 rounded-md shadow-sm ring-white transition ${lane(w)} ${QUALITY[w.quality].bar} ${
+                  isSel ? 'z-20 ring-2' : 'z-10 opacity-85 hover:opacity-100'
+                }`}
+                style={{ left: `${w.left}%`, width: `${Math.max(w.width, 0.8)}%` }}
               />
             )
           })}
-
-          {/* Hour ticks */}
-          {ticks.map((t) => (
-            <div
-              key={t.left}
-              className="absolute bottom-0 h-1.5 w-px bg-white/10"
-              style={{ left: `${t.left}%` }}
-            />
-          ))}
+          {showNow && (
+            <div className="pointer-events-none absolute inset-y-0 z-30" style={{ left: `${pos(nowJD!)}%` }}>
+              <div className="absolute inset-y-0 -ml-px w-0.5 bg-ink" />
+              <div className="absolute -top-0.5 -ml-[5px] h-2.5 w-2.5 rounded-full border-2 border-white bg-ink" />
+            </div>
+          )}
         </div>
 
         <div className="relative mt-1.5 h-4">
-          {ticks.map((t) => (
+          {ticks.map((tk) => (
             <span
-              key={t.left}
-              className="absolute -translate-x-1/2 text-[10px] tabular-nums text-slate-500"
-              style={{ left: `${t.left}%` }}
+              key={tk.left}
+              className="absolute -translate-x-1/2 text-[10px] tabular-nums text-ink-muted"
+              style={{ left: `${tk.left}%` }}
             >
-              {t.label}
+              {tk.label}
             </span>
           ))}
         </div>
+
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted">
+          <Legend className="bg-emerald-500" label="Auspicious" />
+          <Legend className="bg-kumkum-500" label="Avoid" />
+          <Legend className="bg-night-500" label="Observance" />
+          {showNow && <Legend className="bg-ink" label="Now" />}
+        </div>
+
+        {sel && (
+          <div className={`mt-3 animate-fade-up rounded-xl border px-3.5 py-3 ${QUALITY[sel.quality].soft}`}>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className={`font-semibold ${QUALITY[sel.quality].text}`}>{sel.name}</p>
+              <p className="text-sm tabular-nums text-ink-soft">
+                {clock(sel.startJD)} – {clock(sel.endJD)}
+              </p>
+            </div>
+            {showDevanagari && sel.deva && <p className="deva text-xs text-ink-muted">{sel.deva}</p>}
+            <p className="mt-1 text-sm text-ink-soft">{sel.note}</p>
+          </div>
+        )}
       </div>
 
-      {/* The window list */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Auspicious
-          </h3>
-          <ul className="space-y-1.5">
-            {auspicious.map((w) => (
-              <li key={w.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(w.id)}
-                  className={`w-full rounded-lg border px-3 py-2 text-left transition ${
-                    selected === w.id
-                      ? 'border-emerald-400/40 bg-emerald-500/10'
-                      : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-medium text-slate-100">{w.name}</span>
-                    <span className="shrink-0 text-xs tabular-nums text-slate-400">
-                      {clock(w.startJD)}–{clock(w.endJD)}
-                    </span>
-                  </div>
-                  {showDevanagari && w.deva && (
-                    <p className="deva text-[11px] text-slate-500">{w.deva}</p>
-                  )}
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-400">{w.note}</p>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            <span className="h-2 w-2 rounded-full bg-rose-400" /> Inauspicious
-          </h3>
-          <ul className="space-y-1.5">
-            {inauspicious.map((w) => (
-              <li key={w.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(w.id)}
-                  className={`w-full rounded-lg border px-3 py-2 text-left transition ${
-                    selected === w.id
-                      ? 'border-rose-400/40 bg-rose-500/10'
-                      : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-medium text-slate-100">{w.name}</span>
-                    <span className="shrink-0 text-xs tabular-nums text-slate-400">
-                      {clock(w.startJD)}–{clock(w.endJD)}
-                    </span>
-                  </div>
-                  {showDevanagari && w.deva && (
-                    <p className="deva text-[11px] text-slate-500">{w.deva}</p>
-                  )}
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-400">{w.note}</p>
-                </button>
-              </li>
-            ))}
-          </ul>
+        <WindowList
+          title="Auspicious"
+          icon={<CircleCheck className="h-4 w-4 text-emerald-600" />}
+          items={windows.filter((w) => w.quality === 'auspicious')}
+          selected={selected}
+          onSelect={setSelected}
+          clock={clock}
+          showDevanagari={showDevanagari}
+          nowJD={nowJD}
+        />
+        <div className="space-y-4">
+          <WindowList
+            title="Avoid"
+            icon={<CircleX className="h-4 w-4 text-kumkum-600" />}
+            items={windows.filter((w) => w.quality === 'inauspicious')}
+            selected={selected}
+            onSelect={setSelected}
+            clock={clock}
+            showDevanagari={showDevanagari}
+            nowJD={nowJD}
+          />
+          {windows.some((w) => w.quality === 'neutral') && (
+            <WindowList
+              title="Observance windows"
+              icon={<MoonStar className="h-4 w-4 text-night-500" />}
+              items={windows.filter((w) => w.quality === 'neutral')}
+              selected={selected}
+              onSelect={setSelected}
+              clock={clock}
+              showDevanagari={showDevanagari}
+              nowJD={nowJD}
+            />
+          )}
         </div>
       </div>
+    </div>
+  )
+}
 
-      {neutral.length > 0 && (
-        <div>
-          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            <span className="h-2 w-2 rounded-full bg-slate-300" /> Observance windows
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            {neutral.map((w) => (
-              <div key={w.id} className="card px-3 py-2">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-sm font-medium text-slate-100">{w.name}</span>
-                  <span className="text-xs tabular-nums text-slate-400">
+function Legend({ className, label }: { className: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className={`h-2 w-3 rounded-sm ${className}`} />
+      {label}
+    </span>
+  )
+}
+
+function WindowList({
+  title,
+  icon,
+  items,
+  selected,
+  onSelect,
+  clock,
+  showDevanagari,
+  nowJD,
+}: {
+  title: string
+  icon: React.ReactNode
+  items: TimeWindow[]
+  selected: string | null
+  onSelect: (id: string) => void
+  clock: (jd: number) => string
+  showDevanagari: boolean
+  nowJD: number | null
+}) {
+  return (
+    <div>
+      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
+        {icon} {title}
+      </h3>
+      <ul className="space-y-2">
+        {items.map((w) => {
+          const live = nowJD !== null && w.startJD <= nowJD && nowJD < w.endJD
+          const past = nowJD !== null && w.endJD <= nowJD
+          return (
+            <li key={w.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(w.id)}
+                className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
+                  selected === w.id || live
+                    ? QUALITY[w.quality].soft
+                    : 'border-line bg-white/80 hover:border-line-strong hover:bg-white'
+                } ${past ? 'opacity-55' : ''}`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    {w.name}
+                    {live && (
+                      <span className={`chip px-1.5 py-0 text-[10px] uppercase ${QUALITY[w.quality].chip}`}>Now</span>
+                    )}
+                  </span>
+                  <span className="shrink-0 text-xs font-medium tabular-nums text-ink-soft">
                     {clock(w.startJD)}–{clock(w.endJD)}
                   </span>
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-500">{w.note}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+                {showDevanagari && w.deva && <p className="deva text-[11px] text-ink-muted">{w.deva}</p>}
+                <p className="mt-0.5 text-xs leading-snug text-ink-muted">{w.note}</p>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

@@ -3,40 +3,33 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --surface: 16 18 40;
-    --surface-raised: 24 27 54;
-    --surface-high: 33 37 70;
-    --border: 48 53 92;
-    --text: 236 238 248;
-    --text-muted: 158 165 199;
-    --accent: 255 128 16;
-    --accent-soft: 255 158 60;
-  }
-
   * {
     -webkit-tap-highlight-color: transparent;
   }
 
   html {
     scroll-behavior: smooth;
+    color-scheme: light;
   }
 
   body {
-    @apply bg-indigo-950 text-slate-100 antialiased;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    @apply bg-paper text-ink antialiased;
+    font-feature-settings: 'cv11', 'ss01';
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255, 128, 16, 0.12), transparent),
-      radial-gradient(ellipse 60% 40% at 90% 10%, rgba(99, 102, 241, 0.1), transparent);
+      radial-gradient(ellipse 70% 45% at 50% -8%, rgba(255, 157, 60, 0.18), transparent 70%),
+      radial-gradient(ellipse 50% 35% at 100% 0%, rgba(200, 55, 42, 0.06), transparent 70%);
     background-attachment: fixed;
     min-height: 100vh;
   }
 
   ::selection {
-    @apply bg-saffron-500/30 text-white;
+    @apply bg-saffron-200 text-ink;
   }
 
-  /* Scrollbars */
+  :focus-visible {
+    @apply outline-none ring-2 ring-saffron-500/60 ring-offset-2 ring-offset-paper;
+  }
+
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -45,32 +38,29 @@
     @apply bg-transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply rounded-full bg-slate-700/60;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-600;
+    @apply rounded-full bg-line-strong;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-white/10 bg-white/[0.035] backdrop-blur-sm;
+    @apply rounded-2xl border border-line bg-white/80 shadow-soft;
   }
 
   .card-hover {
-    @apply transition-colors duration-200 hover:border-white/20 hover:bg-white/[0.06];
+    @apply transition duration-200 hover:-translate-y-px hover:border-line-strong hover:shadow-lift;
   }
 
   .label {
-    @apply text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400;
+    @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted;
   }
 
   .value {
-    @apply font-semibold text-slate-50;
+    @apply font-semibold text-ink;
   }
 
-  .devanagari {
-    @apply font-deva;
+  .heading {
+    @apply font-display font-semibold tracking-tight text-ink;
   }
 
   .btn {
@@ -79,45 +69,55 @@
   }
 
   .btn-primary {
-    @apply btn bg-saffron-500 text-indigo-950 hover:bg-saffron-400
-           shadow-[0_2px_12px_-2px_rgba(255,128,16,0.5)];
+    @apply btn bg-saffron-600 text-white shadow-soft hover:bg-saffron-700;
   }
 
   .btn-ghost {
-    @apply btn text-slate-300 hover:bg-white/10 hover:text-white;
+    @apply btn text-ink-soft hover:bg-ink/5 hover:text-ink;
   }
 
   .btn-outline {
-    @apply btn border border-white/15 text-slate-200 hover:border-white/30 hover:bg-white/5;
+    @apply btn border border-line-strong bg-white text-ink-soft hover:border-saffron-300 hover:text-ink;
   }
 
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium;
   }
 
-  .input {
-    @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm
-           text-slate-100 placeholder:text-slate-500 outline-none transition
-           focus:border-saffron-500/60 focus:bg-white/[0.07] focus:ring-2 focus:ring-saffron-500/15;
+  .seg {
+    @apply inline-flex gap-1 rounded-xl bg-paper-deep p-1;
+  }
+  .seg-btn {
+    @apply rounded-lg px-3 py-1.5 text-xs font-medium text-ink-muted transition hover:text-ink;
+  }
+  .seg-btn-on {
+    @apply bg-white text-ink shadow-soft;
   }
 
-  /* A time-range bar used in the muhurta timeline. */
+  .input {
+    @apply w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 text-sm
+           text-ink placeholder:text-ink-faint outline-none transition
+           focus:border-saffron-400 focus:ring-2 focus:ring-saffron-200;
+  }
+
   .range-bar {
-    @apply absolute inset-y-0 rounded-lg;
+    @apply absolute inset-y-0 rounded-md;
   }
 }
 
-/* Devanagari numerals and text render better with a slightly looser line-height. */
 .deva {
   line-height: 1.65;
 }
 
-/* ---------------------------------------------------------------------------
-   Print
-   The panchang is often printed or saved as a PDF, so the printed page is
-   a first-class layout: white background, black text, and the chrome
-   (header nav, tab bar, footer) removed.
-   --------------------------------------------------------------------------- */
+/* Leave room for the mobile tab bar and the iOS home indicator. */
+.pb-nav {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  .pb-nav {
+    padding-bottom: 2.5rem;
+  }
+}
 
 @media print {
   @page {
@@ -132,64 +132,20 @@
   html,
   body {
     background: #fff !important;
-    color: #000 !important;
     background-image: none !important;
   }
 
   header {
     position: static !important;
-    background: #fff !important;
-    border-bottom: 1px solid #ddd !important;
     backdrop-filter: none !important;
   }
 
   .card {
-    border: 1px solid #ddd !important;
-    background: #fff !important;
     box-shadow: none !important;
     break-inside: avoid;
   }
 
-  /* Tailwind's dark-mode text colours need inverting for paper. */
-  .text-slate-50,
-  .text-slate-100,
-  .text-slate-200,
-  .text-slate-300,
-  .text-slate-400 {
-    color: #333 !important;
-  }
-  .text-slate-500,
-  .text-slate-600 {
-    color: #666 !important;
-  }
-  .text-saffron-200,
-  .text-saffron-300,
-  .text-amber-200\/90,
-  .text-indigo-200\/80 {
-    color: #333 !important;
-  }
-  .text-saffron-300\/80,
-  .text-saffron-300\/70 {
-    color: #555 !important;
-  }
-
-  .label {
-    color: #777 !important;
-  }
-
-  /* The festival banner reads better as a plain bordered box on paper. */
-  .bg-gradient-to-br {
-    background: #fafafa !important;
-  }
-
-  /* Chips keep their meaning but lose their glow. */
-  .chip {
-    border: 1px solid #ccc !important;
-    background: #f4f4f4 !important;
-  }
-
-  a {
-    text-decoration: none;
-    color: #000 !important;
+  .pb-nav {
+    padding-bottom: 0 !important;
   }
 }

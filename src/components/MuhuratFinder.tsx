@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react'
 import { computePanchangaCached } from '../lib/panchanga/compute'
 import { formatClock, formatISO, parseISO, shiftDate, weekdayName } from '../state/usePreferences'
 import type { Place } from '../state/usePreferences'
-import { QualityChip } from './ui'
+import { QualityChip, Segmented, EmptyState } from './ui'
 
 /**
  * The activities people look up muhurtas for, and the windows that suit
@@ -59,7 +59,7 @@ const ACTIVITIES: Activity[] = [
     id: 'education',
     label: 'Study / Learning',
     deva: 'विद्या',
-    windows: ['brahma-muhurta', 'pratah-sandhya', 'abhijit-muhurta', 'vijaya-mhurta'],
+    windows: ['brahma-muhurta', 'pratah-sandhya', 'abhijit-muhurta', 'vijaya-muhurta'],
     note: 'The early morning muhurtas are the traditional time for study and japa.',
   },
   {
@@ -225,129 +225,113 @@ export function MuhuratFinder({
   }, [date, days, place.latitude, place.longitude, place.zone, ayanamsa, activity])
 
   const clock = (jd: number) => formatClock(jd, place.zone, hour12)
+  const best = results[0]?.score ?? 1
 
   return (
     <div className="space-y-6">
-      {/* Activity picker */}
       <div>
-        <h2 className="text-sm font-semibold text-slate-200">What are you planning?</h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Pick an activity to rank the coming days by how auspicious they are for it.
+        <h2 className="heading text-3xl">Find a muhurta</h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          Pick what you&rsquo;re planning, and the coming days are ranked by how well they suit it.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {ACTIVITIES.map((a) => (
+      </div>
+
+      {/* Activity picker */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {ACTIVITIES.map((a) => {
+          const on = activityId === a.id
+          return (
             <button
               key={a.id}
               type="button"
               onClick={() => setActivityId(a.id)}
-              className={`rounded-xl border px-3 py-2 text-left transition ${
-                activityId === a.id
-                  ? 'border-saffron-500/50 bg-saffron-500/12 text-saffron-200'
-                  : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07]'
+              aria-pressed={on}
+              className={`rounded-2xl border px-3.5 py-3 text-left transition ${
+                on
+                  ? 'border-saffron-400 bg-gradient-to-br from-saffron-50 to-white shadow-lift ring-1 ring-saffron-300'
+                  : 'border-line bg-white/80 shadow-soft hover:-translate-y-px hover:border-line-strong'
               }`}
             >
-              <span className="block text-sm font-medium">{a.label}</span>
-              {showDevanagari && (
-                <span className="deva block text-[11px] opacity-70">{a.deva}</span>
-              )}
+              <span className={`block text-sm font-semibold ${on ? 'text-saffron-800' : 'text-ink'}`}>{a.label}</span>
+              {showDevanagari && <span className="deva block text-xs text-ink-muted">{a.deva}</span>}
             </button>
-          ))}
-        </div>
-        <p className="mt-2.5 text-xs leading-relaxed text-slate-400">{activity.note}</p>
+          )
+        })}
       </div>
 
-      {/* Search window */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="label">Search the next</span>
-        {[7, 15, 30, 60].map((d) => (
-          <button
-            key={d}
-            type="button"
-            onClick={() => setDays(d)}
-            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-              days === d ? 'bg-white/12 text-white' : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {d} days
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper-deep/70 px-4 py-3">
+        <p className="max-w-xl text-sm leading-relaxed text-ink-soft">{activity.note}</p>
+        <Segmented
+          options={[7, 15, 30, 60].map((d) => ({ value: d, label: `${d} days` }))}
+          value={days}
+          onChange={setDays}
+        />
       </div>
 
       {/* Results */}
       {results.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-slate-500">
-          No qualifying days in the next {days} days.
-        </div>
+        <EmptyState>No qualifying days in the next {days} days.</EmptyState>
       ) : (
-        <div className="space-y-2.5">
-          {results.map((r, i) => (
-            <div key={r.iso} className="card card-hover p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onSelectDate(r.iso)}
-                    className="text-left transition hover:text-saffron-300"
-                  >
-                    <p className="value text-[15px]">
-                      {i === 0 && (
-                        <span className="mr-1.5 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-                          Best
-                        </span>
-                      )}
-                      {formatISO(r.iso, 'medium')}
-                    </p>
-                    <p className="text-xs text-slate-500">{weekdayName(r.iso)}</p>
-                  </button>
-                  <p className="mt-1.5 text-xs text-slate-400">
-                    <span className={r.paksha === 'shukla' ? 'text-amber-200/90' : 'text-indigo-200/80'}>
-                      {r.tithi}
-                    </span>
-                    <span className="mx-1.5 text-slate-600">·</span>
-                    {r.nakshatra}
-                    {r.isAdhika && (
-                      <span className="ml-1.5 rounded bg-violet-500/20 px-1 text-[10px] text-violet-300">
-                        Adhika
+        <ol className="space-y-3">
+          {results.map((r, i) => {
+            const pct = Math.max(8, Math.round((r.score / best) * 100))
+            return (
+              <li key={r.iso} className={`card p-4 ${i === 0 ? 'ring-2 ring-emerald-300' : ''}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <button type="button" onClick={() => onSelectDate(r.iso)} className="group flex items-center gap-3 text-left">
+                    <span
+                      className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl ${
+                        i === 0 ? 'bg-emerald-600 text-white' : 'bg-paper-deep text-ink'
+                      }`}
+                    >
+                      <span className="text-[10px] font-semibold uppercase leading-none opacity-80">
+                        {weekdayName(r.iso).slice(0, 3)}
                       </span>
-                    )}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {r.windows.map((w) => (
-                    <QualityChip key={w.id} quality="auspicious">
-                      {w.name}
-                    </QualityChip>
-                  ))}
-                </div>
-              </div>
-
-              {/* The actual times */}
-              <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
-                {r.windows.map((w) => (
-                  <div
-                    key={w.id}
-                    className="flex items-baseline justify-between gap-2 rounded-lg bg-emerald-500/8 px-2.5 py-1.5"
-                  >
-                    <span className="text-xs text-slate-300">{w.name}</span>
-                    <span className="text-xs tabular-nums text-emerald-300">
-                      {clock(w.start)} – {clock(w.end)}
+                      <span className="font-display text-lg font-semibold leading-tight">{parseISO(r.iso).day}</span>
                     </span>
+                    <span>
+                      <span className="flex items-center gap-2 font-semibold text-ink group-hover:text-saffron-700">
+                        {formatISO(r.iso, 'medium')}
+                        {i === 0 && <QualityChip quality="auspicious">Best match</QualityChip>}
+                      </span>
+                      <span className="block text-xs text-ink-muted">
+                        <span className={r.paksha === 'shukla' ? 'text-saffron-800' : 'text-night-600'}>{r.tithi}</span>
+                        {' · '}
+                        {r.nakshatra}
+                        {r.isAdhika && <span className="ml-1.5 rounded bg-night-50 px-1 text-[10px] text-night-600">Adhika</span>}
+                      </span>
+                    </span>
+                  </button>
+                  <div className="w-28 shrink-0 pt-1">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-paper-deep">
+                      <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600" style={{ width: `${pct}%` }} />
+                    </div>
+                    <p className="mt-1 text-right text-[10px] text-ink-muted">suitability</p>
                   </div>
-                ))}
-              </div>
+                </div>
 
-              {r.reasons.length > 0 && (
-                <ul className="mt-2 space-y-0.5">
-                  {r.reasons.map((reason) => (
-                    <li key={reason} className="text-[11px] text-slate-500">
-                      · {reason}
-                    </li>
+                <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                  {r.windows.map((w) => (
+                    <div key={w.id} className="flex items-baseline justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 ring-1 ring-emerald-100">
+                      <span className="text-xs font-medium text-emerald-900">{w.name}</span>
+                      <span className="text-xs font-semibold tabular-nums text-emerald-700">
+                        {clock(w.start)} – {clock(w.end)}
+                      </span>
+                    </div>
                   ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </div>
+                </div>
+
+                {r.reasons.length > 0 && (
+                  <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5">
+                    {r.reasons.map((reason) => (
+                      <li key={reason} className="text-[11px] text-ink-muted">· {reason}</li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            )
+          })}
+        </ol>
       )}
     </div>
   )

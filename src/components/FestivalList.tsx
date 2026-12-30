@@ -4,9 +4,9 @@
 
 import { useMemo, useState } from 'react'
 import { festivalsFor } from '../lib/panchanga/festivals'
-import { parseISO, shiftDate, weekdayName } from '../state/usePreferences'
+import { parseISO, shiftDate, weekdayName, todayISO } from '../state/usePreferences'
 import type { Place } from '../state/usePreferences'
-import { QualityChip } from './ui'
+import { Segmented, EmptyState } from './ui'
 
 type Filter = 'all' | 'major' | 'observance' | 'regional'
 
@@ -100,80 +100,90 @@ export function FestivalList({
     regional: events.filter((e) => e.kind === 'regional').length,
   }
 
-  return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-semibold text-slate-50">Festivals in {year}</h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Computed for {place.name}. Festival dates are determined by the rule each observance is
-          stated in — some are anchored to the sunrise tithi, others to a particular muhurta
-          window.
-        </p>
-      </div>
+  const today = todayISO()
+  const daysFrom = (iso: string) =>
+    Math.round((Date.parse(iso) - Date.parse(today)) / 86400000)
 
-      <div className="flex flex-wrap gap-2">
-        {(['all', 'major', 'observance', 'regional'] as Filter[]).map((f) => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => setFilter(f)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              filter === f ? 'bg-white/12 text-white' : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {f === 'all' ? 'Everything' : f === 'major' ? 'Major' : f === 'observance' ? 'Observances' : 'Regional'}{' '}
-            <span className="text-slate-500">({counts[f]})</span>
-          </button>
-        ))}
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="heading text-3xl">Festivals in {year}</h2>
+          <p className="mt-1 max-w-xl text-sm text-ink-muted">
+            Computed for {place.name}, each from the rule it is stated in — some by the sunrise
+            tithi, others by a particular muhurta window.
+          </p>
+        </div>
+        <Segmented
+          options={(['major', 'regional', 'observance', 'all'] as Filter[]).map((f) => ({
+            value: f,
+            label: (
+              <>
+                {f === 'all' ? 'All' : f === 'major' ? 'Major' : f === 'observance' ? 'Monthly' : 'Regional'}{' '}
+                <span className="text-ink-faint">{counts[f]}</span>
+              </>
+            ),
+          }))}
+          value={filter}
+          onChange={setFilter}
+        />
       </div>
 
       {byMonth.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-slate-500">
-          Nothing to show for this filter.
-        </div>
+        <EmptyState>Nothing to show for this filter.</EmptyState>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-7">
           {byMonth.map(([month, list]) => (
-            <div key={month}>
-              <h3 className="mb-2 text-sm font-semibold text-slate-300">{MONTHS[month - 1]}</h3>
-              <div className="space-y-1.5">
-                {list.map((e) => (
-                  <button
-                    key={`${e.iso}-${e.id}`}
-                    type="button"
-                    onClick={() => onSelectDate(e.iso)}
-                    className="card card-hover flex w-full items-center gap-3 p-3 text-left"
-                  >
-                    <div className="w-16 shrink-0 text-center">
-                      <p className="text-sm font-semibold tabular-nums text-slate-100">
-                        {parseISO(e.iso).day}
-                      </p>
-                      <p className="text-[10px] text-slate-500">
-                        {weekdayName(e.iso).slice(0, 3)}
-                      </p>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-slate-100">{e.name}</p>
-                      <p className="deva truncate text-[11px] text-saffron-300/70">{e.deva}</p>
-                      {e.note && (
-                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500">
-                          {e.note}
-                        </p>
+            <section key={month}>
+              <h3 className="mb-2.5 flex items-center gap-3 font-display text-lg font-semibold text-ink">
+                {MONTHS[month - 1]}
+                <span className="h-px flex-1 bg-line" />
+              </h3>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {list.map((e) => {
+                  const away = daysFrom(e.iso)
+                  const past = away < 0
+                  return (
+                    <button
+                      key={`${e.iso}-${e.id}`}
+                      type="button"
+                      onClick={() => onSelectDate(e.iso)}
+                      className={`card card-hover flex w-full items-center gap-3.5 p-3 text-left ${past ? 'opacity-60' : ''}`}
+                    >
+                      <div
+                        className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl ${
+                          e.kind === 'major'
+                            ? 'bg-gradient-to-br from-saffron-500 to-kumkum-500 text-white'
+                            : e.kind === 'regional'
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-night-50 text-night-700'
+                        }`}
+                      >
+                        <span className="font-display text-xl font-semibold leading-none">{parseISO(e.iso).day}</span>
+                        <span className="mt-0.5 text-[10px] font-semibold uppercase opacity-80">
+                          {weekdayName(e.iso).slice(0, 3)}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate font-semibold text-ink">{e.name}</p>
+                          {e.kind === 'regional' && e.region && (
+                            <span className="chip shrink-0 bg-amber-50 px-1.5 py-0 text-[10px] text-amber-800 ring-1 ring-amber-200">{e.region}</span>
+                          )}
+                        </div>
+                        <p className="deva truncate text-xs text-saffron-700">{e.deva}</p>
+                        {e.note && <p className="mt-0.5 line-clamp-1 text-[11px] text-ink-muted">{e.note}</p>}
+                      </div>
+                      {away >= 0 && away <= 60 && (
+                        <span className="shrink-0 rounded-full bg-paper-deep px-2 py-0.5 text-[10px] font-semibold text-ink-soft">
+                          {away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : `${away}d`}
+                        </span>
                       )}
-                    </div>
-                    <div className="shrink-0">
-                      {e.kind === 'major' ? (
-                        <QualityChip quality="auspicious">Major</QualityChip>
-                      ) : e.kind === 'regional' ? (
-                        <QualityChip quality="neutral">{e.region ?? 'Regional'}</QualityChip>
-                      ) : (
-                        <QualityChip quality="neutral">Observance</QualityChip>
-                      )}
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  )
+                })}
               </div>
-            </div>
+            </section>
           ))}
         </div>
       )}

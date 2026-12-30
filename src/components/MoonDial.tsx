@@ -1,63 +1,53 @@
 /**
  * A moon phase dial.
  *
- * Draws the Moon as a disc whose terminator is the projection of the
- * terminator ellipse — the standard way to render a phase, and accurate
- * for every phase including the crescent orientations.
+ * The lit region is bounded by the limb (a semicircle) and the terminator
+ * (a half-ellipse whose x-radius is r·|cos θ|, θ being the phase angle).
+ * Waxing moons are lit on the right, as seen from the northern hemisphere.
  */
 
 export function MoonDial({
   illumination,
-  emoji,
+  ageDays,
   size = 64,
-  phase = 0.5,
+  label,
 }: {
   illumination: number
-  emoji: string
+  /** Days since new moon, 0–29.53; decides waxing vs waning. */
+  ageDays: number
   size?: number
-  phase?: number
+  label?: string
 }) {
-  const r = size / 2 - 2
-  const cx = size / 2
-  const cy = size / 2
+  const r = size / 2 - 3
+  const c = size / 2
+  const waxing = ageDays < 29.530588853 / 2
+  const rx = r * Math.abs(1 - 2 * illumination)
 
-  // The terminator is an ellipse whose x-radius is r × |cos(phaseAngle)|.
-  // At new moon it is a full circle (all dark), at full moon it collapses
-  // to a line (all lit).
-  const waxing = phase < 0.5
-  const k = Math.abs(Math.cos(phase * 2 * Math.PI))
-  const rx = r * k
-  const lit = illumination > 0.5
+  // The limb on the lit side, then the terminator back to the top. The
+  // terminator bulges toward the lit side when less than half is lit.
+  const limbSweep = waxing ? 1 : 0
+  const termSweep = illumination > 0.5 ? limbSweep : 1 - limbSweep
+  const path = `M ${c} ${c - r} A ${r} ${r} 0 0 ${limbSweep} ${c} ${c + r} A ${rx} ${r} 0 0 ${termSweep} ${c} ${c - r} Z`
 
-  // Build the lit half-disc plus the terminator ellipse.
-  const path = lit
-    ? `M ${cx} ${cy - r} A ${r} ${r} 0 0 1 ${cx} ${cy + r} A ${rx} ${r} 0 0 ${waxing ? 1 : 0} ${cx} ${cy - r} Z`
-    : `M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} A ${rx} ${r} 0 0 ${waxing ? 0 : 1} ${cx} ${cy - r} Z`
-
+  const id = `moon-${size}`
   return (
-    <div
-      className="relative shrink-0"
-      style={{ width: size, height: size }}
-      title={`${Math.round(illumination * 100)}% illuminated`}
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      role="img"
+      aria-label={label ?? `${Math.round(illumination * 100)}% illuminated`}
+      className="shrink-0"
     >
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={emoji}>
-        <defs>
-          <radialGradient id="moon-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#fef3c7" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#fef3c7" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle cx={cx} cy={cy} r={r + 2} fill="url(#moon-glow)" />
-        {/* The dark disc */}
-        <circle cx={cx} cy={cy} r={r} fill="#1e2338" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
-        {/* The lit portion */}
-        <path d={path} fill="#fde68a" opacity="0.95" />
-        {/* A few craters, for a bit of texture */}
-        <circle cx={cx - r * 0.3} cy={cy - r * 0.25} r={r * 0.16} fill="#d97706" opacity="0.22" />
-        <circle cx={cx + r * 0.22} cy={cy + r * 0.3} r={r * 0.12} fill="#d97706" opacity="0.18" />
-        <circle cx={cx + r * 0.05} cy={cy - r * 0.45} r={r * 0.08} fill="#d97706" opacity="0.15" />
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="1" />
-      </svg>
-    </div>
+      <defs>
+        <radialGradient id={`${id}-lit`} cx="40%" cy="35%" r="75%">
+          <stop offset="0" stopColor="#fffaf0" />
+          <stop offset="1" stopColor="#f3dfb5" />
+        </radialGradient>
+      </defs>
+      <circle cx={c} cy={c} r={r} fill="#2e2760" />
+      {illumination > 0.005 && <path d={path} fill={`url(#${id}-lit)`} />}
+      <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(43,33,24,0.15)" strokeWidth="1" />
+    </svg>
   )
 }

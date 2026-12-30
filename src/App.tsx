@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
+import { Sun, CalendarDays, Sparkles, Flame, Settings2, Share2, Printer, ChevronLeft, ChevronRight, Check } from 'lucide-react'
 import { usePreferences, formatISO, weekdayName, shiftDate, todayISO, parseISO } from './state/usePreferences'
+import { useNowJD } from './state/useNow'
 import { computePanchangaCached } from './lib/panchanga/compute'
 import { festivalsFor } from './lib/panchanga/festivals'
 import { LocationPicker } from './components/LocationPicker'
@@ -10,20 +12,21 @@ import { FestivalList } from './components/FestivalList'
 import { SettingsPanel } from './components/SettingsPanel'
 import { AboutPanel } from './components/AboutPanel'
 
-type Tab = 'day' | 'month' | 'muhurat' | 'festivals' | 'settings' | 'about'
+type Tab = 'day' | 'month' | 'muhurat' | 'festivals' | 'settings'
 
-const TABS: Array<{ id: Tab; label: string; short: string }> = [
-  { id: 'day', label: 'Today', short: 'Day' },
-  { id: 'month', label: 'Calendar', short: 'Month' },
-  { id: 'muhurat', label: 'Muhurta', short: 'Muhurta' },
-  { id: 'festivals', label: 'Festivals', short: 'Festivals' },
-  { id: 'settings', label: 'Settings', short: 'Settings' },
-  { id: 'about', label: 'About', short: 'About' },
+const TABS: Array<{ id: Tab; label: string; Icon: typeof Sun }> = [
+  { id: 'day', label: 'Today', Icon: Sun },
+  { id: 'month', label: 'Calendar', Icon: CalendarDays },
+  { id: 'muhurat', label: 'Muhurta', Icon: Sparkles },
+  { id: 'festivals', label: 'Festivals', Icon: Flame },
+  { id: 'settings', label: 'More', Icon: Settings2 },
 ]
 
 export default function App() {
   const { prefs, update, setPlace, setCity } = usePreferences()
   const [tab, setTab] = useState<Tab>('day')
+  const [copied, setCopied] = useState(false)
+  const now = useNowJD()
 
   const { year, month, day } = parseISO(prefs.date)
 
@@ -60,65 +63,68 @@ export default function App() {
   )
 
   const isToday = prefs.date === todayISO()
+  // Before sunrise the Hindu day is still yesterday's; the "now" view only
+  // applies inside this panchang's sunrise-to-sunrise span.
+  const nowInDay = isToday || (now >= panchanga.sunriseJD && now < panchanga.sunriseJD + 1)
+  const go = (iso: string, to: Tab = 'day') => {
+    update('date', iso)
+    setTab(to)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const share = () => {
+    const url = window.location.href
+    if (navigator.share) {
+      navigator.share({ title: 'Panchang', url }).catch(() => {})
+    } else {
+      void navigator.clipboard?.writeText(url)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    }
+  }
 
   return (
     <div className="min-h-screen">
-      {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-indigo-950/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-line/80 bg-paper/85 backdrop-blur-xl">
         <div className="mx-auto max-w-5xl px-4">
           <div className="flex items-center gap-3 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-saffron-400 to-saffron-600 text-lg shadow-[0_2px_12px_-2px_rgba(255,128,16,0.5)]"
-                aria-hidden
-              >
-                🕉
-              </span>
+              <img src="./favicon.svg" alt="" className="h-9 w-9 shrink-0 rounded-xl shadow-soft" />
               <div className="min-w-0">
-                <h1 className="truncate text-[15px] font-semibold leading-tight text-slate-50">
-                  Panchang
-                </h1>
-                <p className="truncate text-[11px] leading-tight text-slate-500">
-                  Hindu almanac &amp; muhurat
-                </p>
+                <h1 className="font-display text-lg font-semibold leading-none text-ink">Panchang</h1>
+                <p className="mt-0.5 truncate text-[11px] leading-tight text-ink-muted">Hindu almanac &amp; muhurat</p>
               </div>
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const url = window.location.href
-                  if (navigator.share) {
-                    navigator.share({ title: 'Panchang', url }).catch(() => {
-                      void navigator.clipboard?.writeText(url)
-                    })
-                  } else {
-                    void navigator.clipboard?.writeText(url)
-                  }
-                }}
-                className="btn-ghost h-9 w-9 p-0 no-print"
-                title="Copy a link to this view"
-                aria-label="Share"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M13.5 6a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM6.5 11a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm7 6a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM7.94 8.62l4.19-2.5a1.5 1.5 0 010 1.76l-4.19 2.5a1.5 1.5 0 010 1.74l4.19 2.5a1.5 1.5 0 11-.94 1.76l-4.19-2.5a1.5 1.5 0 110-2.52l4.19-2.5a1.5 1.5 0 01.94-1.74z" />
-                </svg>
+            <nav className="ml-6 hidden items-center gap-1 md:flex no-print" aria-label="Sections">
+              {TABS.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTab(id)}
+                  aria-current={tab === id ? 'page' : undefined}
+                  className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
+                    tab === id ? 'bg-white text-saffron-700 shadow-soft ring-1 ring-line' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="ml-auto flex items-center gap-1">
+              <button type="button" onClick={share} className="btn-ghost h-9 w-9 p-0 no-print" title="Share this view" aria-label="Share">
+                {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4" />}
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="btn-ghost h-9 w-9 p-0 no-print"
+                className="btn-ghost hidden h-9 w-9 p-0 sm:inline-flex no-print"
                 title="Print or save as PDF"
                 aria-label="Print"
               >
-                <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                  <path
-                    fillRule="evenodd"
-                    d="M5 4V2.5A.5.5 0 015.5 2h9a.5.5 0 01.5.5V4h1A2.5 2.5 0 0118 6.5v6a.5.5 0 01-1 .5h-1V17a1 1 0 01-1 1H5a1 1 0 01-1-1v-4H3a.5.5 0 01-.5-.5v-6A2.5 2.5 0 015 4h1-.5zm1.5-1h7V3.5h-7V3zM6 13v4h8v-4H6z"
-                    clipRule="evenodd"
-                  />
-                </svg>
+                <Printer className="h-4 w-4" />
               </button>
               <LocationPicker place={prefs.place} onSelectCity={setCity} onSelectPlace={setPlace} />
             </div>
@@ -129,89 +135,56 @@ export default function App() {
             <button
               type="button"
               onClick={() => update('date', shiftDate(prefs.date, -1))}
-              className="btn-ghost h-8 w-8 p-0"
+              className="btn-outline h-9 w-9 shrink-0 p-0"
               aria-label="Previous day"
             >
-              <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                <path
-                  fillRule="evenodd"
-                  d="M12.79 5.23a.75.75 0 01-.02 1.06L8.83 10l3.94 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z"
-                  clipRule="evenodd"
-                />
-              </svg>
+              <ChevronLeft className="h-4 w-4" />
             </button>
 
-            <div className="flex min-w-0 flex-1 items-baseline gap-2">
+            <label className="relative flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 rounded-xl px-2 py-1 transition hover:bg-white/70">
+              <span className="truncate font-display text-lg font-semibold text-ink sm:text-xl">
+                <span className="sm:hidden">{weekdayName(prefs.date).slice(0, 3)}, {formatISO(prefs.date, 'short')} {year}</span>
+                <span className="hidden sm:inline">{weekdayName(prefs.date)}, {formatISO(prefs.date, 'long')}</span>
+              </span>
+              {isToday && <span className="chip shrink-0 bg-saffron-100 px-2 py-0.5 text-[11px] text-saffron-800">Today</span>}
               <input
                 type="date"
                 value={prefs.date}
                 onChange={(e) => e.target.value && update('date', e.target.value)}
-                className="input h-8 max-w-[9.5rem] py-0 text-sm"
-                aria-label="Date"
+                className="absolute inset-0 cursor-pointer opacity-0"
+                aria-label="Choose a date"
               />
-              <span className="hidden min-w-0 truncate text-sm text-slate-400 sm:block">
-                {weekdayName(prefs.date)}
-                <span className="mx-1.5 text-slate-600">·</span>
-                {formatISO(prefs.date, 'long')}
-              </span>
-            </div>
+            </label>
 
             {!isToday && (
-              <button
-                type="button"
-                onClick={() => update('date', todayISO())}
-                className="btn-outline h-8 px-2.5 text-xs"
-              >
+              <button type="button" onClick={() => update('date', todayISO())} className="btn-outline h-9 shrink-0 px-3 text-xs">
                 Today
               </button>
             )}
             <button
               type="button"
               onClick={() => update('date', shiftDate(prefs.date, 1))}
-              className="btn-ghost h-8 w-8 p-0"
+              className="btn-outline h-9 w-9 shrink-0 p-0"
               aria-label="Next day"
             >
-              <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                <path
-                  fillRule="evenodd"
-                  d="M7.21 14.77a.75.75 0 01.02-1.06L11.17 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-                  clipRule="evenodd"
-                />
-              </svg>
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
-
-          {/* Tabs */}
-          <nav className="-mb-px flex gap-1 overflow-x-auto no-print" role="tablist">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition ${
-                  tab === t.id
-                    ? 'border-saffron-500 text-saffron-300'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <span className="hidden sm:inline">{t.label}</span>
-                <span className="sm:hidden">{t.short}</span>
-              </button>
-            ))}
-          </nav>
         </div>
       </header>
 
-      {/* Main */}
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main className="pb-nav mx-auto max-w-5xl px-4 pt-6">
         {tab === 'day' && (
           <TodayView
             panchanga={panchanga}
             festivals={festivals}
             showDevanagari={prefs.showDevanagari}
             hour12={prefs.hour12}
+            nowJD={nowInDay ? now : null}
+            date={prefs.date}
+            place={prefs.place}
+            ayanamsa={prefs.ayanamsa}
+            onSelectDate={(iso) => go(iso)}
           />
         )}
 
@@ -219,10 +192,8 @@ export default function App() {
           <MonthView
             place={prefs.place}
             date={prefs.date}
-            onSelectDate={(iso) => {
-              update('date', iso)
-              setTab('day')
-            }}
+            onSelectDate={(iso) => go(iso)}
+            onChangeMonth={(iso) => update('date', iso)}
             ayanamsa={prefs.ayanamsa}
             purnimanta={prefs.purnimanta}
             hour12={prefs.hour12}
@@ -234,7 +205,7 @@ export default function App() {
           <MuhuratFinder
             place={prefs.place}
             date={prefs.date}
-            onSelectDate={(iso) => update('date', iso)}
+            onSelectDate={(iso) => go(iso)}
             ayanamsa={prefs.ayanamsa}
             hour12={prefs.hour12}
             showDevanagari={prefs.showDevanagari}
@@ -245,37 +216,58 @@ export default function App() {
           <FestivalList
             place={prefs.place}
             date={prefs.date}
-            onSelectDate={(iso: string) => {
-              update('date', iso)
-              setTab('day')
-            }}
+            onSelectDate={(iso: string) => go(iso)}
             ayanamsa={prefs.ayanamsa}
             purnimanta={prefs.purnimanta}
           />
         )}
 
         {tab === 'settings' && (
-          <SettingsPanel
-            prefs={prefs}
-            onUpdate={update}
-            onSetPlace={setPlace}
-            onSetCity={setCity}
-          />
+          <div className="space-y-10">
+            <SettingsPanel prefs={prefs} onUpdate={update} onSetPlace={setPlace} onSetCity={setCity} />
+            <AboutPanel />
+          </div>
         )}
 
-        {tab === 'about' && <AboutPanel />}
+        <footer className="mt-12 border-t border-line pt-5 text-center text-[11px] leading-relaxed text-ink-faint no-print">
+          <p>
+            Computed astronomically for {prefs.place.name} · Lahiri ayanamsa · the Hindu day runs sunrise to sunrise
+          </p>
+          <p className="mt-1">Check your own tradition&rsquo;s panchang for observance.</p>
+        </footer>
       </main>
 
-      <footer className="mx-auto max-w-5xl px-4 pb-10 pt-4 text-center text-[11px] leading-relaxed text-slate-600 no-print">
-        <p>
-          Computed astronomically with astronomy-engine · Lahiri ayanamsa (23.85709° at J2000) ·
-          the Hindu day runs sunrise to sunrise
-        </p>
-        <p className="mt-1">
-          The panchang is a traditional calendar of astronomical reckoning. Check the day&rsquo;s
-          panchang from your own tradition for observance.
-        </p>
-      </footer>
+      {/* Mobile tab bar */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/90 backdrop-blur-xl md:hidden no-print"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        aria-label="Sections"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-5">
+          {TABS.map(({ id, label, Icon }) => {
+            const on = tab === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setTab(id)
+                  window.scrollTo({ top: 0 })
+                }}
+                aria-current={on ? 'page' : undefined}
+                className={`flex flex-col items-center gap-0.5 py-2.5 text-[10.5px] font-medium transition ${
+                  on ? 'text-saffron-700' : 'text-ink-muted'
+                }`}
+              >
+                <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${on ? 'bg-saffron-100' : ''}`}>
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={on ? 2.4 : 2} />
+                </span>
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      </nav>
     </div>
   )
 }

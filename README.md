@@ -7,7 +7,7 @@ positions of the Sun and the Moon — nothing is looked up in a table.
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 252 tests
+npm test         # 258 tests
 npm run build    # static bundle in dist/
 ```
 
@@ -16,7 +16,8 @@ npm run build    # static bundle in dist/
 | | |
 |---|---|
 | **The five limbs** | Tithi, nakshatra, yoga, karana and vara — each reported as it stands at sunrise, with the exact moment it changes. |
-| **Rise & set** | Sunrise, sunset, moonrise, moonset, and the full day's tithi sequence. |
+| **Right now** | What's active at this moment, and a countdown to the next good and bad windows. |
+| **Rise & set** | Sunrise, sunset, moonrise, moonset, a sun arc for the day, and the full day's tithi sequence. |
 | **Muhurta** | Rahu Kaal, Yamaganda, Gulika Kaal, Brahma Muhurta, Abhijit Muhurta, Vijaya Muhurta, Godhuli Muhurta, Pratah/Sayahna Sandhya and Nishita Kaal. |
 | **Muhurta finder** | Rank the coming days for a given activity — wedding, business, travel, buying a vehicle, laying a foundation, sowing, and more. |
 | **Festivals** | ~50 festivals, each computed from the classical rule it is stated in, plus the monthly observances (amavasya, purnima, ekadashi, pradosh vrat…). |

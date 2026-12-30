@@ -11,6 +11,7 @@ export function Stat({
   deva,
   sub,
   accent,
+  icon,
   onClick,
   title,
 }: {
@@ -19,26 +20,28 @@ export function Stat({
   deva?: string
   sub?: ReactNode
   accent?: boolean
+  icon?: ReactNode
   onClick?: () => void
   title?: string
 }) {
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag
-      className={`card card-hover group flex w-full flex-col gap-1 p-3.5 text-left ${
-        onClick ? 'cursor-pointer' : ''
+      className={`card group flex w-full flex-col gap-1 p-3.5 text-left ${
+        onClick ? 'card-hover cursor-pointer' : ''
       }`}
       onClick={onClick}
       title={title}
     >
-      <span className="label">{label}</span>
-      <span
-        className={`value text-[15px] leading-tight ${accent ? 'text-saffron-300' : ''}`}
-      >
+      <span className="label flex items-center gap-1.5">
+        {icon}
+        {label}
+      </span>
+      <span className={`value text-base leading-tight ${accent ? 'text-saffron-700' : ''}`}>
         {value}
       </span>
-      {deva && <span className="deva text-xs text-slate-400">{deva}</span>}
-      {sub && <span className="text-xs text-slate-500">{sub}</span>}
+      {deva && <span className="deva text-xs text-ink-muted">{deva}</span>}
+      {sub && <span className="text-xs text-ink-muted">{sub}</span>}
     </Tag>
   )
 }
@@ -59,10 +62,10 @@ export function Section({
 }) {
   return (
     <section className={`space-y-3 ${className}`}>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold tracking-wide text-slate-200">{title}</h2>
-          {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+          <h2 className="heading text-xl">{title}</h2>
+          {hint && <p className="mt-0.5 text-xs text-ink-muted">{hint}</p>}
         </div>
         {action}
       </div>
@@ -70,6 +73,31 @@ export function Section({
     </section>
   )
 }
+
+/** Colour tokens for auspicious / inauspicious / neutral, shared by every view. */
+export const QUALITY = {
+  auspicious: {
+    chip: 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200',
+    soft: 'bg-emerald-50 border-emerald-200',
+    bar: 'bg-emerald-500',
+    dot: 'bg-emerald-500',
+    text: 'text-emerald-700',
+  },
+  inauspicious: {
+    chip: 'bg-kumkum-50 text-kumkum-700 ring-1 ring-kumkum-200',
+    soft: 'bg-kumkum-50 border-kumkum-200',
+    bar: 'bg-kumkum-500',
+    dot: 'bg-kumkum-500',
+    text: 'text-kumkum-600',
+  },
+  neutral: {
+    chip: 'bg-night-50 text-night-700 ring-1 ring-night-100',
+    soft: 'bg-night-50 border-night-100',
+    bar: 'bg-night-500',
+    dot: 'bg-night-500',
+    text: 'text-night-600',
+  },
+} as const
 
 /** A coloured pill for auspicious / inauspicious / neutral. */
 export function QualityChip({
@@ -79,26 +107,21 @@ export function QualityChip({
   quality: 'auspicious' | 'inauspicious' | 'neutral'
   children: ReactNode
 }) {
-  const cls = {
-    auspicious: 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25',
-    inauspicious: 'bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/25',
-    neutral: 'bg-slate-500/15 text-slate-300 ring-1 ring-slate-500/20',
-  }[quality]
-  return <span className={`chip ${cls}`}>{children}</span>
+  return <span className={`chip ${QUALITY[quality].chip}`}>{children}</span>
 }
 
 /** A thin progress bar showing how far through a limb we are. */
 export function FractionBar({ fraction, tone = 'saffron' }: { fraction: number; tone?: string }) {
   const pct = Math.round(Math.min(1, Math.max(0, fraction)) * 100)
   const bg = {
-    saffron: 'bg-saffron-400',
-    emerald: 'bg-emerald-400',
-    indigo: 'bg-indigo-400',
-    rose: 'bg-rose-400',
-  }[tone] ?? 'bg-saffron-400'
+    saffron: 'bg-gradient-to-r from-saffron-400 to-saffron-600',
+    emerald: 'bg-gradient-to-r from-emerald-400 to-emerald-600',
+    indigo: 'bg-gradient-to-r from-night-500 to-night-700',
+    rose: 'bg-gradient-to-r from-kumkum-500 to-kumkum-700',
+  }[tone] ?? 'bg-saffron-500'
   return (
-    <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
-      <div className={`h-full rounded-full ${bg} transition-[width] duration-300`} style={{ width: `${pct}%` }} />
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-deep">
+      <div className={`h-full rounded-full ${bg} transition-[width] duration-500`} style={{ width: `${pct}%` }} />
     </div>
   )
 }
@@ -106,8 +129,36 @@ export function FractionBar({ fraction, tone = 'saffron' }: { fraction: number; 
 /** An empty-state message. */
 export function EmptyState({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-slate-500">
+    <div className="rounded-2xl border border-dashed border-line-strong px-4 py-10 text-center text-sm text-ink-muted">
       {children}
+    </div>
+  )
+}
+
+/** A segmented control. */
+export function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+}: {
+  options: Array<{ value: T; label: ReactNode }>
+  value: T
+  onChange: (v: T) => void
+}) {
+  return (
+    <div className="seg" role="radiogroup">
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={`seg-btn ${o.value === value ? 'seg-btn-on' : ''}`}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   )
 }

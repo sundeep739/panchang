@@ -17,8 +17,8 @@ export default defineConfig({
         short_name: 'Panchang',
         description:
           'Tithi, nakshatra, yoga, karana, muhurat and festivals — computed astronomically for any place on Earth.',
-        theme_color: '#161228',
-        background_color: '#161228',
+        theme_color: '#FBF6EE',
+        background_color: '#FBF6EE',
         display: 'standalone',
         start_url: '.',
         scope: '.',

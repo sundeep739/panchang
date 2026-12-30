@@ -12,11 +12,11 @@
  *     neighbouring days too, because the window can fall on the day before
  *     or after the sunrise tithi.
  *
- * A note on month names: the rules are written in **Amanta** names, because
- * that is the convention in which the rules are traditionally stated. The
- * display name of a day may differ under Purnimanta (the Krishna paksha
- * carries the *next* month's name), so month matching always uses the
- * Amanta name.
+ * A note on month names: the rules are written in **Purnimanta** names, as
+ * the North Indian texts state them (Diwali is Kartika Amavasya, Maha
+ * Shivaratri is Phalguna Krishna Chaturdashi). In the Amanta convention the
+ * Krishna paksha carries the *previous* month's name, so month matching
+ * always uses the Purnimanta name regardless of the display setting.
  */
 
 import { computePanchangaCached } from '../compute'
@@ -198,6 +198,23 @@ function windowCandidates(
 }
 
 /**
+ * The tiebreaker for window rules. The tithi pervades the window on at
+ * most two consecutive days; the festival falls on exactly one of them.
+ *
+ * - 'earlier' — today, if today qualifies and yesterday did not.
+ * - 'later'   — today, if today qualifies and tomorrow does not.
+ *
+ * Returns null when today does not qualify, so callers can fall back.
+ */
+function pickDay(
+  c: { prev: boolean; self: boolean; next: boolean },
+  pick: FestivalRule['pick'],
+): boolean | null {
+  if (!c.self) return null
+  return pick === 'later' ? !c.next : !c.prev
+}
+
+/**
  * Decide whether a rule fires on the day described by the three panchangs.
  */
 function ruleFires(
@@ -209,18 +226,7 @@ function ruleFires(
   // --- Monthly observances ------------------------------------------------
   if (rule.monthly) {
     if (rule.window) {
-      const c = windowCandidates(p, prev, next, rule)
-      if (rule.pick === 'later') {
-        // Prefer the later of two qualifying days.
-        if (c.next) return true
-        if (c.self) return true
-        return false
-      }
-      // 'earlier': prefer the earlier.
-      if (c.prev) return false // it fired on the previous day
-      if (c.self) return true
-      if (c.next) return true
-      return false
+      return pickDay(windowCandidates(p, prev, next, rule), rule.pick) ?? false
     }
     // Simple sunrise predicate (e.g. Ekadashi).
     if (rule.tithi === undefined) return false
@@ -236,53 +242,27 @@ function ruleFires(
     // Does the target tithi belong to this lunar month at all? Check the
     // current day and its neighbours, since the month boundary can fall
     // mid-window.
-    const c = windowCandidates(p, prev, next, rule)
-
     // The masa check applies to the day the tithi is *observed* in.
-    const selfInMasa = matchesMasa(p, rule)
-    const prevInMasa = matchesMasa(prev, rule)
-    const nextInMasa = matchesMasa(next, rule)
-
-    if (rule.pick === 'earlier') {
-      // The earlier qualifying day wins. If the previous day qualifies,
-      // the festival belongs to the previous day — so not today.
-      if (c.prev && prevInMasa) return false
-      if (c.self && selfInMasa) return true
-      if (c.next && nextInMasa) return true
-    } else {
-      // 'later': the later qualifying day wins.
-      if (c.next && nextInMasa) return true
-      if (c.self && selfInMasa) return true
-      if (c.prev && prevInMasa) return false
+    const raw = windowCandidates(p, prev, next, rule)
+    const c = {
+      prev: raw.prev && matchesMasa(prev, rule),
+      self: raw.self && matchesMasa(p, rule),
+      next: raw.next && matchesMasa(next, rule),
     }
+
+    const picked = pickDay(c, rule.pick)
+    if (picked !== null) return picked
+    if (c.prev || c.next) return false
 
     // Sunrise fallback: never let a festival vanish because of a short
-    // tithi. If the tithi is at sunrise today, the observance is today.
-    if (
-      rule.tithi !== undefined &&
-      rule.paksha &&
-      p.tithi.paksha === rule.paksha &&
-      p.tithi.indexInPaksha === rule.tithi &&
-      selfInMasa
-    ) {
-      return true
-    }
-    return false
+    // tithi. With no window qualifying nearby, the first day whose sunrise
+    // tithi matches carries the observance.
+    return matchesSunriseRule(p, rule) && !matchesSunriseRule(prev, rule)
   }
 
   // --- Regional rules with a window but no masa ---------------------------
   if (rule.window) {
-    const c = windowCandidates(p, prev, next, rule)
-    if (rule.pick === 'earlier') {
-      if (c.prev) return false
-      if (c.self) return true
-      if (c.next) return true
-    } else {
-      if (c.next) return true
-      if (c.self) return true
-      if (c.prev) return false
-    }
-    return false
+    return pickDay(windowCandidates(p, prev, next, rule), rule.pick) ?? false
   }
 
   // --- Plain sunrise predicates -------------------------------------------
