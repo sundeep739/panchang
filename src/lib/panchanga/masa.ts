@@ -5,7 +5,7 @@
  * full-moon (Purnimanta). The astronomy is identical; only the display label
  * shifts.
  *
- * **Naming rule** (Drik Panchang convention): the month starting at new moon
+ * **Naming rule** (common published-almanac convention): the month starting at new moon
  * N is named after the sidereal sign the Sun is in at that instant.
  *
  * **Adhik Maas**: a lunar month in which the Sun does *not* enter a new

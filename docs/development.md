@@ -105,10 +105,11 @@ error. Names of nakshatras, rashis and so on are in `lib/panchanga/names.ts` and
 
 | File | Covers |
 |---|---|
-| `drik-validation.test.ts` | Published values for many cities. |
-| `drik-spread.test.ts` | Ten dates across the year, New Delhi. |
-| `imd-validation.test.ts` | One date against the Rashtriya Panchang. |
-| `vivah-year.test.ts` | A year of wedding days against Drik's calendar. |
+| `published-validation.test.ts` | Published values for many cities. |
+| `published-spread.test.ts` | Ten dates across the year, New Delhi. |
+| `reference-validation.test.ts` | One date against the Rashtriya Panchang. |
+| `vivah-year.test.ts` | A year of wedding days against a published calendar. |
+| `birth.test.ts` | Birth nakshatra and moon sign. |
 | `election.test.ts`, `seasonal.test.ts`, `yearPlan.test.ts` | Muhurta logic. |
 | `panchanga.test.ts`, `edge-cases.test.ts`, `now.test.ts` | Invariants, polar and DST edge cases, the "now" view. |
 | `festivals.test.ts` | Festival dates against published panchangs. |

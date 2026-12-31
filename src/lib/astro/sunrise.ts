@@ -7,8 +7,8 @@
  * Convention: astronomy-engine's `SearchRiseSet` models atmospheric
  * refraction (~34′) and the body's semi-diameter (~16′ for the Sun), giving
  * an effective apparent horizon of ~0°50′ below the true horizon. This is
- * the standard convention used by Drik Panchang and by the Government of
- * India's Rashtriya Panchang.
+ * the standard convention used by published Indian almanacs and by the
+ * Government of India's Rashtriya Panchang.
  *
  * At polar latitudes (|lat| ≳ 66.5°) the Sun may not rise on a given day. We
  * return null and let the caller fall back to local noon.

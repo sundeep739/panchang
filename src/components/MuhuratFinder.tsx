@@ -12,6 +12,7 @@ import { formatClock, formatISO, parseISO, shiftDate, weekdayShort } from '../st
 import type { Place } from '../state/usePreferences'
 import { QualityChip, Segmented, EmptyState } from './ui'
 import { YearPlanner } from './YearPlanner'
+import { BirthFinder } from './BirthFinder'
 import { useI18n } from '../i18n'
 import type { StringKey } from '../i18n/strings'
 import { tithiDeva, NAKSHATRAS, RASHIS } from '../lib/panchanga/names'
@@ -378,6 +379,14 @@ export function MuhuratFinder({
             </select>
           </label>
         </div>
+        <BirthFinder
+          ayanamsa={ayanamsa}
+          defaultPlace={place}
+          onApply={(nak, rashi) => {
+            setBirthNak(nak)
+            setBirthRashi(rashi)
+          }}
+        />
       </div>
 
       {view === 'year' && (

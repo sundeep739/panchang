@@ -1,6 +1,6 @@
 /**
- * Spread-of-the-year cross-check against Drik Panchang (New Delhi, IST).
- * Values transcribed from drikpanchang.com day pages for 10 dates across
+ * Spread-of-the-year cross-check against a published panchang (New Delhi, IST).
+ * Values transcribed from published day pages for 10 dates across
  * seasons. Times are minutes past local midnight; a value past 24:00 is next day.
  */
 import { describe, it, expect } from 'vitest'
@@ -14,13 +14,13 @@ interface Row {
   sunrise: string
   sunset: string
   tithi: [string, string]
-  /** null where Drik prints "Full Night" — the limb outlasts the Hindu day, so no end time is compared. */
+  /** null where the source prints "Full Night" — the limb outlasts the Hindu day, so no end time is compared. */
   nakshatra: [string, string | null]
   yoga: [string, string]
   karana: [string, string]
 }
 
-// Drik times past midnight of the next day are written as 24:xx / 25:xx.
+// Times past midnight of the next day are written as 24:xx / 25:xx.
 const ROWS: Row[] = [
   { date: [2026, 3, 1], sunrise: '06:46', sunset: '18:21', tithi: ['Trayodashi', '19:09'], nakshatra: ['Pushya', '08:34'], yoga: ['Shobhana', '14:33'], karana: ['Kaulava', '07:54'] },
   { date: [2026, 3, 21], sunrise: '06:24', sunset: '18:33', tithi: ['Tritiya', '23:56'], nakshatra: ['Ashwini', '24:37'], yoga: ['Indra', '19:01'], karana: ['Taitila', '13:14'] },
@@ -41,7 +41,7 @@ function minsFromMidnight(jd: number, zone: string, date: [number, number, numbe
   return dayOffset * 1440 + dt.hour * 60 + dt.minute + dt.second / 60
 }
 
-describe('Drik Panchang spread-of-the-year cross-check (New Delhi)', () => {
+describe('published panchang spread-of-the-year cross-check (New Delhi)', () => {
   for (const r of ROWS) {
     const label = r.date.join('-')
     const p = computePanchanga({ year: r.date[0], month: r.date[1], day: r.date[2], latitude: 28.6139, longitude: 77.209, zone: 'Asia/Kolkata' })

@@ -313,7 +313,7 @@ export const MASA_DEVA = [
 
 /**
  * The lunar month starting at a new moon is named after the sidereal sign
- * the Sun is in at that new moon (Drik Panchang convention).
+ * the Sun is in at that new moon (the common published-almanac convention).
  */
 export const MASA_BY_SUN_SIGN = [
   'Vaishakha', 'Jyeshtha', 'Ashadha', 'Shravana', 'Bhadrapada', 'Ashvina',

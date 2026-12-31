@@ -1,10 +1,9 @@
 /**
  * Validation against published panchang values.
  *
- * Every fixture below is transcribed from a real published panchang —
- * Drik Panchang (drikpanchang.com), Prokerala, and the Government of
- * India's Rashtriya Panchang. These are the values a user would compare
- * against, so they are the tests that matter.
+ * Every fixture below is transcribed from a real published panchang.
+ * These are the values a user would compare against, so they are the
+ * tests that matter.
  *
  * Tolerances (from the fixture provenance notes):
  *   - sunrise / sunset: within 30 seconds
@@ -49,14 +48,7 @@ interface Fixture {
   }
 }
 
-/**
- * The fixture corpus.
- *
- * Sources:
- *   Drik Panchang  — https://www.drikpanchang.com/panchang/day-panchang.html
- *   Prokerala      — https://www.prokerala.com/astrology/panchang/
- *   Panchangam.org — https://www.panchangam.org/dailypanchangam.php
- */
+/** The fixture corpus: values transcribed from published daily panchangs. */
 const FIXTURES: Fixture[] = [
   {
     label: 'New Delhi — 2025-01-14 (Makar Sankranti)',
@@ -326,10 +318,10 @@ const FIXTURES: Fixture[] = [
  * Rise/set tolerance: 45 seconds.
  *
  * The published times are rounded to the whole minute, so up to 30 s of the
- * difference is rounding, not error. On top of that, Drik and astronomy-
- * engine use slightly different horizon models (Drik applies a tabular
- * refraction of 34′ and a semi-diameter of 16′; astronomy-engine models the
- * atmosphere directly). The measured difference across 17 cities and 6
+ * difference is rounding, not error. On top of that, published almanacs and
+ * astronomy-engine use slightly different horizon models (almanacs apply a
+ * tabular refraction of 34′ and a semi-diameter of 16′; astronomy-engine
+ * models the atmosphere directly). The measured difference across 17 cities and 6
  * continents is within ±37 s, with no systematic bias.
  */
 const RISE_TOLERANCE_MIN = 0.75

@@ -89,7 +89,7 @@ describe('festival engine sanity', () => {
   })
 
   it('finds the monthly observance Ekadashi on a day whose tithi is Ekadashi', () => {
-    // 14 January 2026 carries Krishna Ekadashi at sunrise (the Drik
+    // 14 January 2026 carries Krishna Ekadashi at sunrise (the published
     // fixture for Bengaluru records exactly that tithi).
     const f = ids(2026, 1, 14, DELHI)
     expect(f).toContain('ekadashi')

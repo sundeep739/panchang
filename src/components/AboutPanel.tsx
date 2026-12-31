@@ -83,8 +83,8 @@ function AboutEnglish() {
           <li>
             <strong className="text-ink-soft">Sunrise &amp; sunset.</strong> Modelled with
             atmospheric refraction (~34&Prime;) and the solar semi-diameter (~16&Prime;), giving an
-            apparent horizon of ~0°50&Prime; below the true horizon — the convention used by Drik
-            Panchang and the Rashtriya Panchang.
+            apparent horizon of ~0°50&Prime; below the true horizon — the convention used by
+            published Indian almanacs and the Rashtriya Panchang.
           </li>
           <li>
             <strong className="text-ink-soft">Festivals.</strong> Rule-based, following the
@@ -125,7 +125,7 @@ function AboutEnglish() {
       <section className="card p-5">
         <h3 className="font-display text-lg font-semibold text-ink">Verification</h3>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          The engine is checked against published panchang values from Drik Panchang and Prokerala
+          The engine is checked against published panchang values
           for New Delhi, Mumbai, Kolkata, Chennai, Bengaluru, Thiruvananthapuram, Ujjain, Varanasi,
           London, New York, Toronto, Dubai, Singapore, Sydney and more — sunrise and sunset to
           within 45 seconds, and every tithi, nakshatra, yoga and karana end time to within two

@@ -9,11 +9,10 @@
  * We default to Lahiri (Chitra-paksha) — the value adopted by India's 1956
  * Calendar Reform Committee and used by the Indian Astronomical Ephemeris
  * (Rashtriya Panchang). The J2000 anchor is 23.85709°, the Swiss Ephemeris
- * `SE_SIDM_LAHIRI` value, which astro.com, Jagannatha Hora and Prokerala all
- * agree on.
+ * `SE_SIDM_LAHIRI` value.
  *
- * Note: drikpanchang.com runs ~0.4' higher than this. We deliberately do not
- * match it — that offset is a measurable bias away from the independent
+ * Note: some published almanacs run ~0.4' higher than this. We deliberately do
+ * not match them — that offset is a measurable bias away from the independent
  * standard. The practical effect is negligible (it shifts a sidereal
  * position by 0.4', moving a nakshatra end-time by ~45 seconds) and is
  * documented rather than fudged.

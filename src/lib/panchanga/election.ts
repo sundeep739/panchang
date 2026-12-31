@@ -243,7 +243,7 @@ const KHARMAS_SUN_RASHIS = new Set([8, 11])
 const GURU_ASTA_ARC = 11
 const SHUKRA_ASTA_ARC = 8
 
-/** Sun in Kanya (sidereal 5): not used for weddings by the Drik/Dharmasindhu reckoning. */
+/** Sun in Kanya (sidereal 5): not used for weddings by the Dharmasindhu reckoning. */
 const KANYA_SUN_RASHI = 5
 
 /**

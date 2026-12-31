@@ -7,7 +7,7 @@ positions of the Sun and the Moon — nothing is looked up in a table.
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 321 tests
+npm test         # 325 tests
 npm run build    # static bundle in dist/
 ```
 
@@ -15,7 +15,7 @@ npm run build    # static bundle in dist/
 
 - [User guide](docs/user-guide.md) — every screen and how to use it.
 - [Muhurta rules](docs/muhurta-rules.md) — exactly what the finder and year planner check.
-- [Accuracy and validation](docs/accuracy.md) — what was compared against Drik and IMD, and the limits.
+- [Accuracy and validation](docs/accuracy.md) — what was compared against published panchangs, and the limits.
 - [Development guide](docs/development.md) — layout, adding rules, testing, deploying.
 
 ## What it does
@@ -27,6 +27,7 @@ npm run build    # static bundle in dist/
 | **Rise & set** | Sunrise, sunset, moonrise, moonset, a sun arc for the day, and the full day's tithi sequence. |
 | **Muhurta** | Rahu Kaal, Yamaganda, Gulika Kaal, Brahma Muhurta, Abhijit Muhurta, Vijaya Muhurta, Godhuli Muhurta, Pratah/Sayahna Sandhya and Nishita Kaal. |
 | **Muhurta finder** | Rank the coming days for a given activity — wedding, business, travel, buying a vehicle, laying a foundation, sowing, and more — with the best clock-time windows by rising sign (lagna) and a "why this score" breakdown. |
+| **Birth nakshatra & moon sign** | Enter date, time and place of birth to find the janma nakshatra (with pada) and rashi, then use them for tara bala and chandra bala. Warns when the birth time is close to a boundary. |
 | **Year planner** | A colour-coded grid of every day of the year for an activity, for long-term planning. Weddings honour Kharmas, Chaturmas, Guru/Shukra asta and the classical nakshatra and yoga rules. |
 | **Festivals** | ~50 festivals, each computed from the classical rule it is stated in, plus the monthly observances (amavasya, purnima, ekadashi, pradosh vrat…). |
 | **Calendar** | A month grid with tithi, nakshatra and festival markers, and a full year of festivals. |
@@ -34,19 +35,19 @@ npm run build    # static bundle in dist/
 
 ## Accuracy
 
-The engine is checked against **published panchang values** from Drik
-Panchang, Prokerala and the Government of India's Rashtriya Panchang, for New Delhi, Mumbai, Kolkata, Chennai,
+The engine is checked against **published panchang values**, including the
+Government of India's Rashtriya Panchang, for New Delhi, Mumbai, Kolkata, Chennai,
 Bengaluru, Thiruvananthapuram, Ujjain, Varanasi, London, New York,
 Toronto, Dubai, Singapore, Sydney and more.
 
 - **Sunrise / sunset** — within 45 seconds of the published value, across
-  17 cities and 6 continents. (Drik rounds to the whole minute, so up to
-  30 s of that is rounding rather than error.)
+  17 cities and 6 continents. (Published times are rounded to the whole minute,
+  so up to 30 s of that is rounding rather than error.)
 - **Tithi, nakshatra, yoga and karana end times** — within 2 minutes.
   This is the accuracy floor set by the Moon's ephemeris, not a looseness
   in the implementation.
 
-- **Wedding days** — compared day by day with Drik's published 2027 marriage
+- **Wedding days** — compared day by day with a published 2027 marriage
   calendar for New Delhi: **350 of 365 days agree** (95.9%). Only weddings are
   calibrated this way; see [Accuracy and validation](docs/accuracy.md).
 
@@ -62,7 +63,7 @@ The sources and conventions:
   and a raw tropical mode are selectable in Settings.
 - **Sunrise / sunset** — modelled with atmospheric refraction (~34′) and
   the solar semi-diameter (~16′), an apparent horizon of ~0°50′ below the
-  true horizon, matching Drik and the Rashtriya Panchang.
+  true horizon, matching published Indian almanacs and the Rashtriya Panchang.
 - **Festivals** — rule-based, following the classical rule *types* in
   Dharmasindhu and Nirnaya Sindhu. The rule that decides the **day** is
   not always the sunrise tithi: Diwali, for example, is anchored to the
@@ -77,7 +78,7 @@ The sources and conventions:
   two-minute end-time tolerance.
 - A body within a fraction of a degree of a nakshatra or rashi cusp could
   be labelled either way; the ayanamsa debate changes labels, not times.
-- Muhurta rankings follow one school's reckoning (Drik / *Dharmasindhu*) and
+- Muhurta rankings follow one school's reckoning (*Dharmasindhu*) and
   only weddings are calibrated against a published calendar. Treat results as
   a shortlist and have a pandit confirm major dates.
 - The 1983 Kshaya Masa — the one dropped lunar month in 1950–2100 — is not
@@ -115,6 +116,7 @@ src/
     panchanga/
       tithi.ts      nakshatra.ts  yoga.ts  karana.ts
       masa.ts       samvat, ritu, ayana, adhika/kshaya detection
+      birth.ts      birth nakshatra and moon sign from a birth time
       muhurta.ts    the auspicious and inauspicious windows
       rahu.ts       the lunar nodes
       election.ts   muhurta rules, scoring and lagna windows
@@ -137,15 +139,16 @@ The app installs as a PWA and works offline after the first visit.
 npm test
 ```
 
-- `drik-validation.test.ts` — 184 assertions against published values.
+- `published-validation.test.ts` — 184 assertions against published values.
 - `panchanga.test.ts` — the invariants (a tithi is 20–26 h, a nakshatra
   0.9–2.2 d, limb indices advance by exactly one across a boundary, the
   tithi is invariant under the ayanamsa).
 - `edge-cases.test.ts` — polar day and night, the Southern Hemisphere,
   year boundaries, DST transitions.
-- `drik-spread.test.ts`, `imd-validation.test.ts` — ten more dates across the
+- `published-spread.test.ts`, `reference-validation.test.ts` — ten more dates across the
   year, and one date against the Rashtriya Panchang.
-- `vivah-year.test.ts` — a full year of wedding days against Drik's calendar.
+- `vivah-year.test.ts` — a full year of wedding days against a published calendar.
+- `birth.test.ts` — birth nakshatra and moon sign.
 - `election.test.ts`, `seasonal.test.ts`, `yearPlan.test.ts` — the muhurta rules.
 - `festivals.test.ts` — festival dates against published panchangs.
 - `app.smoke.test.tsx` — renders every view.

@@ -63,6 +63,17 @@ any auspicious time.
 Choose a **birth nakshatra** and **birth moon sign** to add *tara bala* and
 *chandra bala*, which check the day against that person's own chart.
 
+Don't know them? Use **Find from birth details**: enter the **date**, **time** and
+**place** of birth. The time is the local clock time at the birthplace. The app
+shows the birth nakshatra (with pada) and moon sign, and **Use these** fills in the
+two pickers above.
+
+- The place is only used to find the time zone. If your town is not listed, pick
+  the nearest city in the same time zone and the result is the same.
+- If the birth time is within 30 minutes of a nakshatra or sign change, a warning
+  says a few minutes' error could change the result. Confirm with a pandit if unsure.
+- It uses the ayanamsa chosen in Settings (Lahiri by default).
+
 ### 3. Choose a view
 
 **Next days** ranks the coming 7, 15, 30 or 60 days.

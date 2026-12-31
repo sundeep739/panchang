@@ -5,8 +5,8 @@ How the Muhurta tab decides which days and times are good. The logic is in
 [`yearPlan.ts`](../src/lib/panchanga/yearPlan.ts).
 
 Muhurta selection has **no single agreed formula**; the classical texts differ.
-The rules here follow the order of the *Muhurta Chintamani* and the reckoning used
-by Drik Panchang, and they are validated against Drik's published wedding calendar
+The rules here follow the order of the *Muhurta Chintamani* and the *Dharmasindhu*
+reckoning, and they are validated against a published wedding calendar
 (see [Accuracy](accuracy.md)). Other traditions may differ.
 
 ## The three layers
