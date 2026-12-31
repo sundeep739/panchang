@@ -21,7 +21,7 @@
  */
 
 import { elongation } from '../astro/ephemeris'
-import { findForwardCrossing, findBackwardCrossing } from './angular'
+import { findForwardCrossing, findBackwardCrossing, spansBetween } from './angular'
 import { karanaName, karanaDeva, karanaMeaning, isVishti } from './names'
 import type { KaranaInfo } from './types'
 
@@ -66,18 +66,5 @@ export function karanaAt(jd: number): KaranaInfo {
 
 /** Every karana overlapping [fromJD, toJD], in chronological order. */
 export function karanasBetween(fromJD: number, toJD: number): KaranaInfo[] {
-  const out: KaranaInfo[] = []
-  let cursor = fromJD
-  const seen = new Set<number>()
-
-  for (let guard = 0; guard < 6; guard++) {
-    const k = karanaAt(cursor)
-    if (!seen.has(k.position)) {
-      seen.add(k.position)
-      out.push(k)
-    }
-    if (k.endJD >= toJD) break
-    cursor = k.endJD + 1e-9
-  }
-  return out
+  return spansBetween(fromJD, toJD, karanaAt, (k) => k.position, 6)
 }

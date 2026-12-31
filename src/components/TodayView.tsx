@@ -13,7 +13,8 @@ import { toZone } from '../lib/location/timezone'
 import type { Panchanga } from '../lib/panchanga/types'
 import { nowStatus, formatCountdown } from '../lib/panchanga/now'
 import { Stat, Section, QualityChip, FractionBar, QUALITY } from './ui'
-import { formatClock, formatDuration, formatISO, weekdayShort, type Place } from '../state/usePreferences'
+import { formatClock, formatDuration, formatISO, weekdayShort } from '../lib/date'
+import type { Place } from '../state/usePreferences'
 import { upcomingFestivals, type UpcomingFestival } from '../state/upcoming'
 import type { AyanamsaSystem } from '../lib/astro/ayanamsa'
 import { MuhurtaTimeline } from './MuhurtaTimeline'
@@ -70,7 +71,7 @@ export function TodayView({
   const nightLength = panchanga.sunriseJD + 1 - panchanga.sunsetJD
   const status = nowJD !== null ? nowStatus(panchanga, nowJD) : null
 
-  // The upcoming-festival scan costs ~40 ms a day; run it after first paint.
+  // The upcoming-festival scan costs tens of ms per day; run it after first paint.
   const [upcoming, setUpcoming] = useState<UpcomingFestival[] | null>(null)
   useEffect(() => {
     if (!date || !place) return
@@ -213,8 +214,8 @@ export function TodayView({
             <div className="grid flex-1 grid-cols-2 gap-px bg-line">
               <RiseSet icon={<Sunrise className="h-4 w-4 text-saffron-600" />} label={tr('sunrise')} value={t(panchanga.sunriseJD)} />
               <RiseSet icon={<Sunset className="h-4 w-4 text-kumkum-500" />} label={tr('sunset')} value={t(panchanga.sunsetJD)} />
-              <RiseSet icon={<Moon className="h-4 w-4 text-night-500" />} label={tr('moonrise')} value={t(panchanga.moonriseJD)} />
-              <RiseSet icon={<MoonStar className="h-4 w-4 text-night-500" />} label={tr('moonset')} value={t(panchanga.moonsetJD)} />
+              <RiseSet icon={<Moon className="h-4 w-4 text-night-500" />} label={tr('moonrise')} value={panchanga.moonriseJD === null ? '—' : tDated(panchanga.moonriseJD)} />
+              <RiseSet icon={<MoonStar className="h-4 w-4 text-night-500" />} label={tr('moonset')} value={panchanga.moonsetJD === null ? '—' : tDated(panchanga.moonsetJD)} />
             </div>
             <div className="flex items-center gap-4 border-t border-line p-4">
               <MoonDial

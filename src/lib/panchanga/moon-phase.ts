@@ -32,8 +32,9 @@ function phaseName(ageDays: number): { name: string; emoji: string } {
  * the disc is (1 + cos(phaseAngle)) / 2.
  */
 export function moonPhaseAt(jd: number): MoonPhaseInfo {
-  const illum = Illumination(Body.Moon, jdToDate(jd))
-  const phase = MoonPhase(jdToDate(jd))
+  const date = jdToDate(jd)
+  const illum = Illumination(Body.Moon, date)
+  const phase = MoonPhase(date)
   const illumination = illum.phase_fraction
 
   // The age is the elapsed time since the last new moon. The elongation

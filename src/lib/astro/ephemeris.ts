@@ -24,6 +24,7 @@ import {
 import { jdToDate, JD_UNIX_EPOCH } from './julian'
 import { norm360 } from './angle'
 import { ayanamsa, toSidereal, type AyanamsaSystem } from './ayanamsa'
+import { boundedSet } from '../cache'
 
 /** Convert a Julian Day (UT) to an astronomy-engine AstroTime. */
 export function jdToAstroTime(jd: number): AstroTime {
@@ -56,13 +57,14 @@ export function toTT(jd: number): number {
 // Memoisation
 //
 // astronomy-engine's Moon evaluation is the expensive call (a long series
-// expansion). The UI asks for the same instants repeatedly — e.g. the tithi
-// end-time bisection evaluates the same bracket midpoints — so a small
-// LRU-ish cache keyed on a rounded JD is worth a lot.
+// expansion). The same instants are asked for repeatedly: every limb at
+// sunrise is read at the same JD, the tithi, karana and yoga searches all
+// start from it, and the sidereal/tropical/elongation helpers each call
+// the same longitude. A small FIFO cache keyed on a rounded JD collapses
+// those repeats.
 //
 // We round to 1e-9 days (~86 μs) which is 10× finer than the bisection
-// tolerance, so the cache never limits the precision of a search result,
-// while still collapsing repeated calls.
+// tolerance, so the cache never limits the precision of a search result.
 // ---------------------------------------------------------------------------
 
 const CACHE_LIMIT = 4096
@@ -74,16 +76,7 @@ function cacheGet<T>(cache: Map<number, T>, key: number): T | undefined {
 }
 
 function cacheSet<T>(cache: Map<number, T>, key: number, value: T): void {
-  if (cache.size >= CACHE_LIMIT) {
-    // Drop the oldest quarter. Map preserves insertion order.
-    const drop = Math.floor(CACHE_LIMIT / 4)
-    let i = 0
-    for (const k of cache.keys()) {
-      cache.delete(k)
-      if (++i >= drop) break
-    }
-  }
-  cache.set(key, value)
+  boundedSet(cache, key, value, CACHE_LIMIT)
 }
 
 function cacheKey(jd: number): number {

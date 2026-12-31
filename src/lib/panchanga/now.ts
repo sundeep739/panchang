@@ -4,6 +4,7 @@
  */
 
 import type { Panchanga, TimeWindow } from './types'
+import { JD_UNIX_EPOCH } from '../astro/julian'
 
 export interface NowStatus {
   /** Windows containing the instant. */
@@ -30,12 +31,12 @@ export function nowStatus(p: Panchanga, jd: number): NowStatus {
 
 /** A JD as a JavaScript millisecond timestamp. */
 export function jdToMs(jd: number): number {
-  return (jd - 2440587.5) * 86400000
+  return (jd - JD_UNIX_EPOCH) * 86400000
 }
 
 /** The current instant as a Julian Day. */
 export function nowJD(ms = Date.now()): number {
-  return ms / 86400000 + 2440587.5
+  return ms / 86400000 + JD_UNIX_EPOCH
 }
 
 /** "in 2h 15m", "in 12m", "now". */

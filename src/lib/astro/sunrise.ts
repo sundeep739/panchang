@@ -88,11 +88,13 @@ export function sunsetOn(
 }
 
 /**
- * Moonrise for the civil day containing `jdLocalMidnight`.
+ * The first moonrise at or after local midnight.
  *
- * The Moon can rise twice, or not at all, in a day. We return the first
- * rise that falls on the local civil day. When the Moon does not rise
- * (rare, near the poles) we return null.
+ * The Moon rises ~50 minutes later each day, so roughly once a month it does
+ * not rise at all on a civil day. Rather than return nothing, we return the
+ * next rise, which then falls on the following civil day (≥ midnight + 1);
+ * the UI marks it as such. Returns null only when the Moon does not rise
+ * within the search window (near the poles).
  */
 export function moonriseOn(
   jdLocalMidnight: number,
@@ -100,30 +102,23 @@ export function moonriseOn(
   lon: number,
   height = 0,
 ): number | null {
-  // Search a window that starts a bit before local midnight so we don't miss
-  // a rise that happens shortly after midnight, and extends past the next
-  // midnight so we can filter.
-  const r = findRiseSet(Body.Moon, lat, lon, jdLocalMidnight - 0.1, 1.4, 1, height)
-  if (r.jd === null) return null
-  // Only accept if it falls on the same local civil day.
-  return r.jd
+  return findRiseSet(Body.Moon, lat, lon, jdLocalMidnight, 1.5, 1, height).jd
 }
 
-/** Moonset for the civil day containing `jdLocalMidnight`. */
+/** The first moonset at or after local midnight; see `moonriseOn`. */
 export function moonsetOn(
   jdLocalMidnight: number,
   lat: number,
   lon: number,
   height = 0,
 ): number | null {
-  const r = findRiseSet(Body.Moon, lat, lon, jdLocalMidnight - 0.1, 1.4, -1, height)
-  return r.jd
+  return findRiseSet(Body.Moon, lat, lon, jdLocalMidnight, 1.5, -1, height).jd
 }
 
 export interface TwilightTimes {
-  /** Dawn (Sun at −6°) — end of astronomical twilight. */
+  /** Astronomical dawn (Sun at −18°). */
   dawn: number | null
-  /** Dusk (Sun at −6°). */
+  /** Astronomical dusk (Sun at −18°). */
   dusk: number | null
   /** Civil dawn (Sun at −6°). */
   civilDawn: number | null

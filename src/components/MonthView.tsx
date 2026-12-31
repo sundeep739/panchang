@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { computePanchangaCached } from '../lib/panchanga/compute'
 import { festivalsForMonth } from '../lib/panchanga/festivals'
-import { parseISO, todayISO } from '../state/usePreferences'
+import { parseISO, todayISO } from '../lib/date'
 import { tithiDeva } from '../lib/panchanga/names'
 import type { Place } from '../state/usePreferences'
 import { MoonDial } from './MoonDial'
@@ -55,8 +55,9 @@ export function MonthView({
         latitude: place.latitude,
         longitude: place.longitude,
         zone: place.zone,
+        ayanamsa,
       }),
-    [year, month, place.latitude, place.longitude, place.zone],
+    [year, month, place.latitude, place.longitude, place.zone, ayanamsa],
   )
 
   const days = useMemo(

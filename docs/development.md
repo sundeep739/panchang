@@ -26,8 +26,10 @@ timezones from `tz-lookup`, and the PWA from `vite-plugin-pwa`.
 ```
 src/
   lib/
-    astro/            Julian day, ayanamsa, ephemeris, sunrise, ascendant, bisection
+    astro/            Julian day, ayanamsa, ephemeris, sunrise, ascendant
     location/         Timezone resolution and the city list
+    date.ts           ISO-date helpers and clock formatting (no React)
+    cache.ts          Size-capped Map helper used by the caches
     panchanga/
       compute.ts      Assembles one day's panchang (cached)
       tithi.ts  nakshatra.ts  yoga.ts  karana.ts  masa.ts  rahu.ts  moon-phase.ts
@@ -36,7 +38,7 @@ src/
       yearPlan.ts     Day classification for the Whole year view
       festivals/      Festival rules and the tiebreaker engine
   components/         React UI (one file per screen or widget)
-  state/              Preferences, URL sync, "now" clock
+  state/              Preferences (validated), URL sync, "now" clock, chunked scans
   i18n/               English and Hindi strings and name tables
 ```
 
@@ -49,7 +51,7 @@ years, ritu, ayana and the muhurta windows.
 
 - Results are memoised, so repeated calls for the same inputs are free.
 - Limb end times come from bracketed bisection on the underlying angle
-  (`astro/bisect.ts`, `panchanga/angular.ts`).
+  (`panchanga/angular.ts`).
 - The Hindu day runs sunrise to sunrise; limbs are read at sunrise.
 
 ## The muhurta engine

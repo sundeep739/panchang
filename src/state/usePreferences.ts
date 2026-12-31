@@ -7,10 +7,23 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { AyanamsaSystem } from '../lib/astro/ayanamsa'
-import { zoneFor } from '../lib/location/timezone'
+import { AYANAMSA_SYSTEMS, type AyanamsaSystem } from '../lib/astro/ayanamsa'
+import { resolveZone } from '../lib/location/timezone'
 import { CITIES, type City } from '../lib/location/cities'
-import { createI18n, type I18n, type Lang } from '../i18n'
+import { isValidISODate, todayISO } from '../lib/date'
+import type { Lang } from '../i18n'
+
+// Date helpers used to live here; re-exported so existing imports keep working.
+export {
+  todayISO,
+  parseISO,
+  formatISO,
+  weekdayName,
+  weekdayShort,
+  shiftDate,
+  formatDuration,
+  formatClock,
+} from '../lib/date'
 
 export interface Place {
   /** Display name, e.g. "New Delhi". */
@@ -59,56 +72,12 @@ export const DEFAULT_PREFERENCES: Preferences = {
   lang: null,
 }
 
-/** Today as an ISO date in the *browser's* local timezone. */
-export function todayISO(): string {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-/** Split an ISO date into its parts. */
-export function parseISO(iso: string): { year: number; month: number; day: number } {
-  const [y, m, d] = iso.split('-').map(Number)
-  return { year: y, month: m, day: d }
-}
-
-/** Format an ISO date as "21 October 2026". */
-export function formatISO(iso: string, style: 'long' | 'medium' | 'short' = 'long', i18n: I18n = createI18n('en')): string {
-  const { year, month, day } = parseISO(iso)
-  const name = i18n.month(month)
-  if (style === 'short') return `${i18n.num(day)} ${i18n.hi ? name : name.slice(0, 3)}`
-  return `${i18n.num(day)} ${name} ${i18n.num(year)}`
-}
-
-/** The weekday name for an ISO date. */
-export function weekdayName(iso: string, i18n: I18n = createI18n('en')): string {
-  const { year, month, day } = parseISO(iso)
-  return i18n.weekday(new Date(Date.UTC(year, month - 1, day)).getUTCDay())
-}
-
-/** The short weekday name for an ISO date. */
-export function weekdayShort(iso: string, i18n: I18n = createI18n('en')): string {
-  const { year, month, day } = parseISO(iso)
-  return i18n.weekdayShort(new Date(Date.UTC(year, month - 1, day)).getUTCDay())
-}
-
-/** Shift an ISO date by a number of days. */
-export function shiftDate(iso: string, days: number): string {
-  const { year, month, day } = parseISO(iso)
-  const d = new Date(Date.UTC(year, month - 1, day))
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
-
 function loadPreferences(): Preferences {
   if (typeof localStorage === 'undefined') return DEFAULT_PREFERENCES
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return DEFAULT_PREFERENCES
-    const parsed = JSON.parse(raw) as Partial<Preferences>
-    return { ...DEFAULT_PREFERENCES, ...parsed }
+    return sanitizePreferences(JSON.parse(raw))
   } catch {
     return DEFAULT_PREFERENCES
   }
@@ -124,20 +93,19 @@ function preferencesFromUrl(): Partial<Preferences> {
   const out: Partial<Preferences> = {}
 
   const date = params.get('d')
-  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) out.date = date
+  if (isValidISODate(date)) out.date = date
 
   const lat = params.get('lat')
   const lon = params.get('lon')
   if (lat && lon) {
     const latitude = Number(lat)
     const longitude = Number(lon)
-    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-      const zone = params.get('zone') ?? zoneFor(latitude, longitude)
+    if (isValidCoordinate(latitude, longitude)) {
       out.place = {
         name: params.get('place') ?? `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
         latitude,
         longitude,
-        zone,
+        zone: resolveZone(params.get('zone'), latitude, longitude),
         custom: true,
       }
     }
@@ -160,7 +128,61 @@ function cityLookup(name: string): Place | null {
     country: hit.country,
     latitude: hit.latitude,
     longitude: hit.longitude,
-    zone: hit.zone ?? zoneFor(hit.latitude, hit.longitude),
+    zone: resolveZone(hit.zone, hit.latitude, hit.longitude),
+  }
+}
+
+function isValidCoordinate(latitude: unknown, longitude: unknown): boolean {
+  return (
+    typeof latitude === 'number' &&
+    typeof longitude === 'number' &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    Math.abs(latitude) <= 90 &&
+    Math.abs(longitude) <= 180
+  )
+}
+
+function sanitizePlace(raw: unknown): Place | null {
+  if (!raw || typeof raw !== 'object') return null
+  const p = raw as Partial<Place>
+  if (!isValidCoordinate(p.latitude, p.longitude)) return null
+  const latitude = p.latitude as number
+  const longitude = p.longitude as number
+  return {
+    ...p,
+    name: typeof p.name === 'string' && p.name ? p.name : `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+    latitude,
+    longitude,
+    zone: resolveZone(p.zone, latitude, longitude),
+  }
+}
+
+/**
+ * Merge stored preferences onto the defaults, dropping any field that is
+ * missing, of the wrong type or out of range (e.g. from an older schema).
+ */
+export function sanitizePreferences(raw: unknown): Preferences {
+  const out: Preferences = { ...DEFAULT_PREFERENCES }
+  if (!raw || typeof raw !== 'object') return out
+  const r = raw as Record<string, unknown>
+  const place = sanitizePlace(r.place)
+  if (place) out.place = place
+  if (isValidISODate(r.date)) out.date = r.date
+  if (typeof r.ayanamsa === 'string' && r.ayanamsa in AYANAMSA_SYSTEMS) out.ayanamsa = r.ayanamsa as AyanamsaSystem
+  if (typeof r.purnimanta === 'boolean') out.purnimanta = r.purnimanta
+  if (typeof r.showDevanagari === 'boolean') out.showDevanagari = r.showDevanagari
+  if (typeof r.hour12 === 'boolean') out.hour12 = r.hour12
+  if (r.lang === 'en' || r.lang === 'hi') out.lang = r.lang
+  return out
+}
+
+/** Forget stored preferences and return to the defaults (used after a crash). */
+export function resetPreferences(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage unavailable.
   }
 }
 
@@ -207,7 +229,7 @@ export function usePreferences() {
         country: city.country,
         latitude: city.latitude,
         longitude: city.longitude,
-        zone: city.zone ?? zoneFor(city.latitude, city.longitude),
+        zone: resolveZone(city.zone, city.latitude, city.longitude),
       },
     }))
   }, [])
@@ -217,26 +239,3 @@ export function usePreferences() {
     [prefs, update, setPlace, setCity],
   )
 }
-
-/** Format a span given in days (a JD difference) as "10h 20m". */
-export function formatDuration(days: number, i18n: I18n = createI18n('en')): string {
-  return i18n.duration(days)
-}
-
-/** Format a Julian Day as a clock time, honouring the 12/24-hour preference. */
-export function formatClock(jd: number, zone: string, hour12: boolean): string {
-  const d = new Date((jd - 2440587.5) * 86400000)
-  // Use Intl for the zone-aware formatting so DST is respected.
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: zone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12,
-  }).formatToParts(d)
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
-  const hour = get('hour')
-  const minute = get('minute')
-  const dayPeriod = get('dayPeriod')
-  return hour12 ? `${hour}:${minute} ${dayPeriod}`.trim() : `${hour}:${minute}`
-}
-

@@ -54,8 +54,3 @@ export function formatDMS(deg: number, decimals = 0): string {
   const sec = decimals > 0 ? s.toFixed(decimals) : String(Math.round(s))
   return `${sign}${d}°${String(m).padStart(2, '0')}'${String(sec).padStart(2, '0')}"`
 }
-
-/** Shortest signed difference `a - b`, in (-180, 180]. */
-export function angleDiff(a: number, b: number): number {
-  return norm180(a - b)
-}

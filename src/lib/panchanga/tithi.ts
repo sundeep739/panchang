@@ -17,7 +17,7 @@
  */
 
 import { elongation } from '../astro/ephemeris'
-import { findForwardCrossing, findBackwardCrossing } from './angular'
+import { findForwardCrossing, findBackwardCrossing, spansBetween } from './angular'
 import { tithiName, tithiDeva, TITHI_MEANINGS } from './names'
 import type { TithiInfo, Paksha } from './types'
 
@@ -85,20 +85,7 @@ export function tithiAt(jd: number): TithiInfo {
  * and occasionally only 1.
  */
 export function tithisBetween(fromJD: number, toJD: number): TithiInfo[] {
-  const out: TithiInfo[] = []
-  let cursor = fromJD
-  const seen = new Set<number>()
-
-  for (let guard = 0; guard < 6; guard++) {
-    const t = tithiAt(cursor)
-    if (!seen.has(t.index)) {
-      seen.add(t.index)
-      out.push(t)
-    }
-    if (t.endJD >= toJD) break
-    cursor = t.endJD + 1e-9
-  }
-  return out
+  return spansBetween(fromJD, toJD, tithiAt, (t) => t.index, 6)
 }
 
 /**
@@ -118,8 +105,9 @@ export function detectKshayaVriddhi(
   const previous = tithiIndexAt(prevSunriseJD).index
   const next = tithiIndexAt(nextSunriseJD).index
 
+  // Tithi indices wrap 30 → 1, so compare the forward step modulo 30.
   return {
     isVriddhi: current === previous,
-    isKshaya: next - current === 2,
+    isKshaya: (next - current + 30) % 30 === 2,
   }
 }

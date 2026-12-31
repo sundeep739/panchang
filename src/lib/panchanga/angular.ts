@@ -146,6 +146,33 @@ function bisectContinuous(
 }
 
 /**
+ * Every span (tithi, karana, nakshatra, …) overlapping [fromJD, toJD], in
+ * chronological order. `at(jd)` returns the span running at `jd`; spans are
+ * de-duplicated by `id`. `maxSpans` guards against a runaway loop.
+ */
+export function spansBetween<T extends { endJD: number }>(
+  fromJD: number,
+  toJD: number,
+  at: (jd: number) => T,
+  id: (span: T) => number,
+  maxSpans: number,
+): T[] {
+  const out: T[] = []
+  const seen = new Set<number>()
+  let cursor = fromJD
+  for (let guard = 0; guard < maxSpans; guard++) {
+    const span = at(cursor)
+    if (!seen.has(id(span))) {
+      seen.add(id(span))
+      out.push(span)
+    }
+    if (span.endJD >= toJD) break
+    cursor = span.endJD + 1e-9
+  }
+  return out
+}
+
+/**
  * The next boundary of an evenly-divided circle at or after `current`.
  */
 export function nextBoundary(current: number, span: number): number {

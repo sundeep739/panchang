@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Sun, CalendarDays, Sparkles, Flame, Settings2, Share2, Printer, ChevronLeft, ChevronRight, Check } from 'lucide-react'
-import { usePreferences, formatISO, weekdayName, weekdayShort, shiftDate, todayISO, parseISO } from './state/usePreferences'
+import { usePreferences, resetPreferences } from './state/usePreferences'
+import { formatISO, weekdayName, weekdayShort, shiftDate, todayISO, parseISO } from './lib/date'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { I18nProvider, useI18n } from './i18n'
 import type { StringKey } from './i18n/strings'
 import { LanguageToggle, LanguageWelcome } from './components/LanguageSwitch'
@@ -39,9 +41,17 @@ export default function App() {
 
   return (
     <I18nProvider lang={api.prefs.lang}>
-      <Shell {...api} />
+      <ErrorBoundary lang={api.prefs.lang} onReset={startOver}>
+        <Shell {...api} />
+      </ErrorBoundary>
     </I18nProvider>
   )
+}
+
+/** Drop stored preferences and the URL state, then reload from scratch. */
+function startOver() {
+  resetPreferences()
+  window.location.assign(window.location.pathname)
 }
 
 function Shell({ prefs, update, setPlace, setCity }: ReturnType<typeof usePreferences>) {

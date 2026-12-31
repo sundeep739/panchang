@@ -4,7 +4,7 @@
  * horizon line instead.
  */
 
-import { formatClock } from '../state/usePreferences'
+import { formatClock } from '../lib/date'
 import { useI18n } from '../i18n'
 
 export function SunArc({

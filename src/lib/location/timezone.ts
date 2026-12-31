@@ -8,9 +8,9 @@
  * correctly.
  */
 
-import { DateTime } from 'luxon'
+import { DateTime, IANAZone } from 'luxon'
 import tzlookup from 'tz-lookup'
-import { dateToJD } from '../astro/julian'
+import { dateToJD, jdToDate } from '../astro/julian'
 
 export interface TimezoneInfo {
   /** IANA identifier, e.g. "Asia/Kolkata". */
@@ -30,6 +30,16 @@ export function zoneFor(lat: number, lon: number): string {
   }
 }
 
+/** True if `zone` is an IANA zone the runtime knows. */
+export function isValidZone(zone: string | null | undefined): zone is string {
+  return typeof zone === 'string' && zone.length > 0 && IANAZone.isValidZone(zone)
+}
+
+/** `zone` if it is valid, otherwise the zone looked up from the coordinates. */
+export function resolveZone(zone: string | null | undefined, lat: number, lon: number): string {
+  return isValidZone(zone) ? zone : zoneFor(lat, lon)
+}
+
 /** Get timezone details for a coordinate at a given Julian Day. */
 export function timezoneAt(lat: number, lon: number, jd: number): TimezoneInfo {
   const zone = zoneFor(lat, lon)
@@ -38,7 +48,7 @@ export function timezoneAt(lat: number, lon: number, jd: number): TimezoneInfo {
 
 /** Get timezone details for a named IANA zone at a given Julian Day. */
 export function timezoneForZone(zone: string, jd: number): TimezoneInfo {
-  const dt = DateTime.fromJSDate(new Date((jd - 2440587.5) * 86400000), { zone })
+  const dt = toZone(jd, zone)
   return {
     zone,
     offsetSeconds: dt.offset,
@@ -103,7 +113,7 @@ export function jdLocalTime(
 
 /** Convert a Julian Day to a DateTime in a zone. */
 export function toZone(jd: number, zone: string): DateTime {
-  return DateTime.fromJSDate(new Date((jd - 2440587.5) * 86400000), { zone })
+  return DateTime.fromJSDate(jdToDate(jd), { zone })
 }
 
 /** Format a Julian Day as a local wall-clock time, e.g. "06:12". */

@@ -111,7 +111,7 @@ crossing 0°/360° does not break the search.
 ```
 src/
   lib/
-    astro/          Julian day, ayanamsa, ephemeris, rise/set, bisection
+    astro/          Julian day, ayanamsa, ephemeris, rise/set
     location/       IANA timezone resolution, city database
     panchanga/
       tithi.ts      nakshatra.ts  yoga.ts  karana.ts

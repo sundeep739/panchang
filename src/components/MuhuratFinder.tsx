@@ -7,8 +7,9 @@
  */
 
 import { useMemo, useState } from 'react'
+import { useIncremental } from '../state/useIncremental'
 import { computePanchangaCached } from '../lib/panchanga/compute'
-import { formatClock, formatISO, parseISO, shiftDate, weekdayShort } from '../state/usePreferences'
+import { formatClock, formatISO, parseISO, shiftDate, weekdayShort } from '../lib/date'
 import type { Place } from '../state/usePreferences'
 import { QualityChip, Segmented, EmptyState } from './ui'
 import { YearPlanner } from './YearPlanner'
@@ -213,22 +214,24 @@ export function MuhuratFinder({
   const birth: BirthData | null =
     birthNak !== null && birthRashi !== null ? { nakshatra: birthNak, rashi: birthRashi } : null
 
-  const { results, skipped } = useMemo(() => {
-    const out: Array<{
-      iso: string
-      score: number
-      findings: Finding[]
-      slots: TimedSlot[]
-      windows: Array<{ name: string; start: number; end: number; id: string }>
-      tithi: string
-      nakshatra: string
-      paksha: 'shukla' | 'krishna'
-      isAdhika: boolean
-    }> = []
-    let skipped = 0
-    if (view === 'year') return { results: out, skipped }
+  type DayResult = {
+    iso: string
+    score: number
+    findings: Finding[]
+    slots: TimedSlot[]
+    windows: Array<{ name: string; start: number; end: number; id: string }>
+    tithi: string
+    nakshatra: string
+    paksha: 'shukla' | 'krishna'
+    isAdhika: boolean
+  }
 
-    for (let i = 0; i < days; i++) {
+  // Each day costs a full slot search, so the scan runs a few days per tick.
+  const scanKey = [view, date, days, place.latitude, place.longitude, place.zone, ayanamsa, activityId, birthNak, birthRashi, i18n.lang].join('|')
+  const scan = useIncremental<DayResult | null>(
+    scanKey,
+    view === 'year' ? 0 : days,
+    (i) => {
       const iso = shiftDate(date, i)
       const { year, month, day } = parseISO(iso)
       const p = computePanchangaCached({
@@ -244,39 +247,39 @@ export function MuhuratFinder({
       const verdict = assessDay(activityId, p, ayanamsa, birth)
       // A hard classical prohibition at sunrise (Rikta, Amavasya, Vyatipata,
       // Vaidhriti, Vishti) rules the day out for the work.
-      if (verdict.blocked) {
-        skipped++
-        continue
-      }
+      if (verdict.blocked) return null
 
       const slots = bestSlots(activityId, p, ayanamsa, birth, 3)
-      if (slots.length === 0) {
-        skipped++
-        continue
-      }
+      if (slots.length === 0) return null
 
-      const findings = [...verdict.findings]
       let score = verdict.score + slots[0].verdict.score * 0.5
       if (p.masa.isAdhika) score -= 5
       if (p.isVriddhi) score -= 3
 
       const matched = p.muhurta.filter((w) => activity.windows.includes(w.id))
 
-      out.push({
+      return {
         iso,
         score,
-        findings,
+        findings: [...verdict.findings],
         slots,
         windows: matched.map((w) => ({ name: i18n.muhurtaName(w.id, w.name, w.deva), start: w.startJD, end: w.endJD, id: w.id })),
         tithi: `${i18n.paksha(p.tithi.paksha)} ${hi ? tithiDeva(p.tithi.indexInPaksha, p.tithi.paksha) : p.tithi.name}`,
         nakshatra: hi ? p.nakshatra.deva : p.nakshatra.name,
         paksha: p.tithi.paksha,
         isAdhika: p.masa.isAdhika,
-      })
-    }
+      }
+    },
+    3,
+  )
 
-    return { results: out.sort((a, b) => b.score - a.score).slice(0, 12), skipped }
-  }, [view, date, days, place.latitude, place.longitude, place.zone, ayanamsa, activity, activityId, birthNak, birthRashi, i18n])
+  const { results, skipped } = useMemo(() => {
+    const found = scan.items.filter((r): r is DayResult => r !== null)
+    return {
+      results: [...found].sort((a, b) => b.score - a.score).slice(0, 12),
+      skipped: scan.items.length - found.length,
+    }
+  }, [scan.items])
 
   const clock = (jd: number) => i18n.num(formatClock(jd, place.zone, hour12))
   const lagnaName = (r: number) => (hi ? RASHIS[r].deva : RASHIS[r].name)
@@ -401,11 +404,16 @@ export function MuhuratFinder({
       )}
 
       {/* Results */}
-      {view === 'year' ? null : results.length === 0 ? (
+      {view === 'year' ? null : results.length === 0 && scan.done ? (
         <EmptyState>{tr('noQualifying', { n: days })}</EmptyState>
       ) : (
         <ol className="space-y-3">
           <p className="text-[11px] text-ink-muted">{tr('electionNote')}</p>
+          {!scan.done && (
+            <p className="text-[11px] text-ink-muted" aria-live="polite">
+              {tr('scanLoading', { n: i18n.num(scan.items.length), total: i18n.num(days) })}
+            </p>
+          )}
           {skipped > 0 && <p className="text-[11px] text-ink-muted">{tr('blockedDays', { n: skipped })}</p>}
           {results.map((r, i) => {
             const pct = Math.max(8, Math.round((r.score / best) * 100))

@@ -25,6 +25,7 @@ import { FESTIVAL_RULES, SANKRANTI_IDS, type FestivalRule, type WindowKind } fro
 import { siderealSunLongitude, elongation } from '../../astro/ephemeris'
 import { findForwardCrossing } from '../angular'
 import { toZone, normalizeDate } from '../../location/timezone'
+import type { AyanamsaSystem } from '../../astro/ayanamsa'
 
 export interface FestivalOccurrence {
   id: string
@@ -85,7 +86,8 @@ export function windowBounds(
     }
 
     case 'chandrodaya': {
-      if (p.moonriseJD === null) return null
+      // A moonrise past the civil day belongs to the next day's window.
+      if (p.moonriseJD === null || p.moonriseJD >= p.midnightJD + 1) return null
       return { start: p.moonriseJD, end: p.moonriseJD + 2 * hours }
     }
 
@@ -103,13 +105,19 @@ const hours = 1 / 24
  * the window — not merely at its centre. This is the classical rule from
  * Dharmasindhu and Nirnaya Sindhu.
  *
- * We check the window's start, end and midpoint. A tithi that begins and
- * ends entirely inside the window would be caught by the midpoint; one that
- * straddles either edge by the endpoints.
+ * The day's tithis (sunrise to next sunrise) are already known exactly, so
+ * when the window lies inside that span this is an interval-overlap test.
+ * Otherwise (e.g. a late moonrise window at high latitude) we sample.
  */
 function pervadesWindow(p: Panchanga, kind: WindowKind, tithiIndex: number): boolean {
   const bounds = windowBounds(p, kind)
   if (!bounds) return false
+
+  const first = p.tithis[0]
+  const last = p.tithis[p.tithis.length - 1]
+  if (first && last && bounds.start >= first.startJD && bounds.end <= last.endJD) {
+    return p.tithis.some((t) => t.index === tithiIndex && t.startJD <= bounds.end && t.endJD >= bounds.start)
+  }
 
   if (tithiIndexAtJD(bounds.start) === tithiIndex) return true
   if (tithiIndexAtJD(bounds.end) === tithiIndex) return true
@@ -386,7 +394,7 @@ function rakhiFires(p: Panchanga, prev: Panchanga, next: Panchanga, rule: Festiv
 export function sankrantiJD(
   targetRashi: number,
   searchFromJD: number,
-  system: 'lahiri' | 'raman' | 'krishnamurti' | 'fagan-bradley' | 'tropical',
+  system: AyanamsaSystem,
 ): number | null {
   const lonFn = (jd: number) => siderealSunLongitude(jd, system)
   const res = findForwardCrossing(lonFn, searchFromJD, targetRashi * 30, 40)
@@ -407,9 +415,9 @@ function sankrantiObservationDate(
   p: Panchanga,
   rashi: number,
   zone: string,
-): { year: number; month: number; day: number } {
-  const transit = sankrantiJD(rashi, p.midnightJD - 2, 'lahiri')
-  if (transit === null) return { year: 0, month: 0, day: 0 }
+): { year: number; month: number; day: number } | null {
+  const transit = sankrantiJD(rashi, p.midnightJD - 2, p.input.ayanamsa ?? 'lahiri')
+  if (transit === null) return null
 
   const transitDate = toZone(transit, zone)
   if (transit > p.sunsetJD) {
@@ -427,32 +435,20 @@ function sankrantiRuleFires(
   rule: FestivalRule,
   zone: string,
 ): boolean {
-  const today = { year: 0, month: 0, day: 0 }
-  void today
+  // [rashi, offset in days from the observance day]: 0 = the day itself,
+  // −1 = its eve, +1 = the day after.
+  const target: [number, number] | null =
+    rule.sankrantiRashi !== undefined ? [rule.sankrantiRashi, 0]
+    : rule.sankrantiEveRashi !== undefined ? [rule.sankrantiEveRashi, -1]
+    : rule.sankrantiDayAfterRashi !== undefined ? [rule.sankrantiDayAfterRashi, 1]
+    : null
+  if (!target) return false
 
-  if (rule.sankrantiRashi !== undefined) {
-    const obs = sankrantiObservationDate(p, rule.sankrantiRashi, zone)
-    const dt = toZone(p.midnightJD, zone)
-    return obs.year === dt.year && obs.month === dt.month && obs.day === dt.day
-  }
-
-  if (rule.sankrantiEveRashi !== undefined) {
-    // The eve: the day before the sankranti's observance day.
-    const obs = sankrantiObservationDate(p, rule.sankrantiEveRashi, zone)
-    const eve = normalizeDate(obs.year, obs.month, obs.day - 1)
-    const dt = toZone(p.midnightJD, zone)
-    return eve.year === dt.year && eve.month === dt.month && eve.day === dt.day
-  }
-
-  if (rule.sankrantiDayAfterRashi !== undefined) {
-    // The sankranti's observance day lies up to two days before today.
-    const obs = sankrantiObservationDate(p, rule.sankrantiDayAfterRashi, zone)
-    const after = normalizeDate(obs.year, obs.month, obs.day + 1)
-    const dt = toZone(p.midnightJD, zone)
-    return after.year === dt.year && after.month === dt.month && after.day === dt.day
-  }
-
-  return false
+  const obs = sankrantiObservationDate(p, target[0], zone)
+  if (!obs) return false
+  const d = normalizeDate(obs.year, obs.month, obs.day + target[1])
+  const dt = toZone(p.midnightJD, zone)
+  return d.year === dt.year && d.month === dt.month && d.day === dt.day
 }
 
 // ---------------------------------------------------------------------------
@@ -514,7 +510,7 @@ export function festivalsFor(
 export function festivalsForMonth(
   year: number,
   month: number,
-  location: { latitude: number; longitude: number; zone?: string; elevation?: number },
+  location: { latitude: number; longitude: number; zone?: string; elevation?: number; ayanamsa?: AyanamsaSystem },
 ): Map<number, FestivalOccurrence[]> {
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
   const out = new Map<number, FestivalOccurrence[]>()
@@ -528,6 +524,7 @@ export function festivalsForMonth(
       longitude: location.longitude,
       zone: location.zone,
       elevation: location.elevation ?? 0,
+      ayanamsa: location.ayanamsa,
     })
     if (festivals.length > 0) out.set(d, festivals)
   }

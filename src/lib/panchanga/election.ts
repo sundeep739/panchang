@@ -18,10 +18,10 @@
 import { norm360 } from '../astro/angle'
 import { siderealAscendant, siderealGrahaLongitude } from '../astro/ascendant'
 import type { AyanamsaSystem } from '../astro/ayanamsa'
-import { nakshatraAt, nakshatraIndexAt } from './nakshatra'
-import { yogaAt, yogaIndexAt } from './yoga'
-import { karanaAt, karanaPositionAt } from './karana'
-import { tithiAt } from './tithi'
+import { nakshatraIndexAt } from './nakshatra'
+import { yogaIndexAt } from './yoga'
+import { karanaPositionAt } from './karana'
+import { tithiIndexAt } from './tithi'
 import { isVishti } from './names'
 import { rahuAt } from './rahu'
 import type { Panchanga } from './types'
@@ -325,11 +325,37 @@ export function panchangaShuddhi(
   vara: number,
   system: AyanamsaSystem,
 ): Verdict {
+  return shuddhiFromLimbs(activity, limbsAt(jd, system), vara)
+}
+
+/** The five limbs' raw indices at an instant: no start/end root searches. */
+interface Limbs {
+  /** 1-30 */
+  tithi: number
+  /** 1-27 */
+  nakshatra: number
+  /** 1-27 */
+  yoga: number
+  /** 0-59 */
+  karana: number
+}
+
+function limbsAt(jd: number, system: AyanamsaSystem): Limbs {
+  const tithi = tithiIndexAt(jd).index
+  return {
+    tithi,
+    nakshatra: nakshatraIndexAt(jd, system).index,
+    yoga: yogaIndexAt(jd, system),
+    karana: karanaPositionAt(jd).position,
+  }
+}
+
+function shuddhiFromLimbs(activity: ActivityId, limbs: Limbs, vara: number): Verdict {
   const rules = ACTIVITY_RULES[activity]
   const findings: Finding[] = []
 
   // --- Tithi ---------------------------------------------------------------
-  const tithi = tithiAt(jd)
+  const tithi = { index: limbs.tithi, indexInPaksha: limbs.tithi <= 15 ? limbs.tithi : limbs.tithi - 15 }
   const cls = tithiClass(tithi.indexInPaksha)
   const isAmavasya = tithi.index === 30
   if (isAmavasya) {
@@ -363,7 +389,7 @@ export function panchangaShuddhi(
   }
 
   // --- Nakshatra -----------------------------------------------------------
-  const nak = nakshatraAt(jd, system)
+  const nak = { index: limbs.nakshatra }
   const nClass = NAKSHATRA_CLASS[nak.index - 1]
   const suits = rules.nakshatraClasses.includes(nClass) || (rules.nakshatras?.includes(nak.index) ?? false)
   // Marriage uses an explicit list only; classes are empty by design.
@@ -382,7 +408,7 @@ export function panchangaShuddhi(
   }
 
   // --- Yoga ----------------------------------------------------------------
-  const yoga = yogaAt(jd, system)
+  const yoga = { index: limbs.yoga }
   if (yoga.index === VYATIPATA || yoga.index === VAIDHRITI || (activity === 'marriage' && MARRIAGE_BARRED_YOGAS.has(yoga.index))) {
     findings.push({ key: 'yogaBlock', weight: -25, block: true, vars: { index: yoga.index } })
   } else if (MINOR_BAD_YOGAS.has(yoga.index)) {
@@ -392,7 +418,7 @@ export function panchangaShuddhi(
   }
 
   // --- Karana --------------------------------------------------------------
-  const karana = karanaAt(jd)
+  const karana = { position: limbs.karana, isVishti: isVishti(limbs.karana) }
   if (karana.isVishti) {
     findings.push({ key: 'karanaVishti', weight: -25, block: true })
   } else if (karana.position >= 57 || karana.position === 0) {
@@ -478,7 +504,7 @@ export function lagnaShuddhi(
   latitude: number,
   longitude: number,
   system: AyanamsaSystem,
-): Verdict & { lagnaRashi: number; lagnaLongitude: number } {
+): Verdict & { lagnaRashi: number; lagnaLongitude: number; moonRashi: number } {
   const rules = ACTIVITY_RULES[activity]
   const findings: Finding[] = []
 
@@ -486,6 +512,7 @@ export function lagnaShuddhi(
   const lagnaRashi = Math.floor(lagnaLon / 30)
 
   const rashiOf = (lon: number) => Math.floor(norm360(lon) / 30)
+  const rahuLon = rahuAt(jd, system).longitude
   const positions = {
     Sun: rashiOf(siderealGrahaLongitude('Sun', jd, system)),
     Moon: rashiOf(siderealGrahaLongitude('Moon', jd, system)),
@@ -494,8 +521,8 @@ export function lagnaShuddhi(
     Jupiter: rashiOf(siderealGrahaLongitude('Jupiter', jd, system)),
     Venus: rashiOf(siderealGrahaLongitude('Venus', jd, system)),
     Saturn: rashiOf(siderealGrahaLongitude('Saturn', jd, system)),
-    Rahu: rashiOf(rahuAt(jd, system).longitude),
-    Ketu: rashiOf(rahuAt(jd, system).longitude + 180),
+    Rahu: rashiOf(rahuLon),
+    Ketu: rashiOf(rahuLon + 180),
   }
 
   // 8th and 12th empty.
@@ -545,7 +572,7 @@ export function lagnaShuddhi(
     }
   }
 
-  return { ...tally(findings), lagnaRashi, lagnaLongitude: lagnaLon }
+  return { ...tally(findings), lagnaRashi, lagnaLongitude: lagnaLon, moonRashi: positions.Moon }
 }
 
 // ---------------------------------------------------------------------------
@@ -601,7 +628,7 @@ function assessMarriageDay(
   const seasonal = seasonalProhibitions('marriage', p.sunriseJD, system, p)
   const STEP = MIN_CLEAN_MINUTES / 1440
 
-  // Cheap index lookups only: full limb spans cost ~100x more and are needed just once, below.
+  // Cheap index lookups only, short-circuiting on the first failing limb.
   let bestJD: number | null = null
   let sawNakshatra = false
   let sawCleanYoga = false
@@ -699,18 +726,15 @@ export function bestSlots(
 
   for (let jd = p.sunriseJD; jd < p.sunsetJD; jd += STEP) {
     const mid = jd + STEP / 2
-    const limbs = panchangaShuddhi(activity, mid, p.vara, system)
-    const findings = [...limbs.findings]
+    const limbs = limbsAt(mid, system)
+    const findings = [...shuddhiFromLimbs(activity, limbs, p.vara).findings]
+    const lagna = lagnaShuddhi(activity, mid, p.input.latitude, p.input.longitude, system)
 
     if (birth) {
-      const nak = nakshatraAt(mid, system)
-      findings.push(taraBala(birth.nakshatra, nak.index))
+      findings.push(taraBala(birth.nakshatra, limbs.nakshatra))
       // Chandra bala uses the Moon's rashi at this moment.
-      const moonRashi = Math.floor(siderealGrahaLongitude('Moon', mid, system) / 30)
-      findings.push(chandraBala(birth.rashi, moonRashi))
+      findings.push(chandraBala(birth.rashi, lagna.moonRashi))
     }
-
-    const lagna = lagnaShuddhi(activity, mid, p.input.latitude, p.input.longitude, system)
     findings.push(...lagna.findings)
 
     if (rahu && overlaps(jd, jd + STEP, rahu.startJD, rahu.endJD)) {
@@ -742,17 +766,38 @@ export function bestSlots(
   }
   if (cur.length) groups.push({ items: cur })
 
+  // Each step's lagna is read at its midpoint, so a lagna change between two
+  // steps lies between their midpoints. That bracket is searched for the
+  // exact edge, but a blocked neighbour narrows it: one blocked only by
+  // Rahu Kaal up to Rahu Kaal's edge, any other block to the step's own edge.
+  const onlyRahuBlocks = (s: (typeof steps)[number]) =>
+    s.verdict.findings.every((f) => !f.block || f.key === 'rahuKaal')
+  const startBound = (i: number): number => {
+    const prev = steps[i - 1]
+    const own = steps[i].jd
+    if (!prev || !prev.verdict.blocked) return own - STEP / 2
+    return rahu && onlyRahuBlocks(prev) ? Math.min(own, Math.max(own - STEP / 2, rahu.endJD)) : own
+  }
+  const endBound = (i: number): number => {
+    const next = steps[i + 1]
+    const own = steps[i].jd + STEP
+    if (!next || !next.verdict.blocked) return own + STEP / 2
+    return rahu && onlyRahuBlocks(next) ? Math.max(own, Math.min(own + STEP / 2, rahu.startJD)) : own
+  }
+
   const slots: TimedSlot[] = groups
     .filter((g) => g.items.length >= 2)
     .map((g) => {
       const first = g.items[0]
       const last = g.items[g.items.length - 1]
+      const firstIdx = steps.indexOf(first)
+      const lastIdx = steps.indexOf(last)
       // Use the median step's findings as the representative explanation.
       const rep = g.items[Math.floor(g.items.length / 2)]
       const mean = g.items.reduce((s, i) => s + i.verdict.score, 0) / g.items.length
       return {
-        startJD: refineLagnaEdge(first.jd - STEP, first.jd, p, system, first.lagnaRashi, 'start', p.sunriseJD),
-        endJD: refineLagnaEdge(last.jd + STEP, last.jd + 2 * STEP, p, system, first.lagnaRashi, 'end', p.sunsetJD),
+        startJD: refineLagnaEdge(startBound(firstIdx), first.jd + STEP / 2, p, system, first.lagnaRashi, 'start', p.sunriseJD),
+        endJD: refineLagnaEdge(last.jd + STEP / 2, endBound(lastIdx), p, system, first.lagnaRashi, 'end', p.sunsetJD),
         lagnaRashi: first.lagnaRashi,
         verdict: { score: mean, blocked: false, findings: rep.verdict.findings },
       }

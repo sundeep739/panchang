@@ -1,12 +1,13 @@
 /**
  * The next few major festivals after a date, for the Today view.
  *
- * Scanning is ~40 ms a day, so the result is cached per place and the
- * scan is deferred off the first paint by the caller.
+ * Each day costs a festival evaluation (tens of ms), so the result is cached
+ * per place and the scan is deferred off the first paint by the caller.
  */
 
 import { festivalsFor, type FestivalOccurrence } from '../lib/panchanga/festivals'
-import { parseISO, shiftDate } from './usePreferences'
+import { parseISO, shiftDate } from '../lib/date'
+import { boundedSet } from '../lib/cache'
 import type { Place } from './usePreferences'
 import type { AyanamsaSystem } from '../lib/astro/ayanamsa'
 
@@ -16,6 +17,7 @@ export interface UpcomingFestival extends FestivalOccurrence {
 }
 
 const cache = new Map<string, UpcomingFestival[]>()
+const CACHE_LIMIT = 64
 
 export function upcomingFestivals(
   fromISO: string,
@@ -23,7 +25,7 @@ export function upcomingFestivals(
   ayanamsa: AyanamsaSystem,
   { count = 4, horizonDays = 75 } = {},
 ): UpcomingFestival[] {
-  const key = [fromISO, place.latitude.toFixed(3), place.longitude.toFixed(3), place.zone, ayanamsa, count].join('|')
+  const key = [fromISO, place.latitude.toFixed(4), place.longitude.toFixed(4), place.zone, ayanamsa, count, horizonDays].join('|')
   const hit = cache.get(key)
   if (hit) return hit
 
@@ -44,6 +46,6 @@ export function upcomingFestivals(
       if (f.kind === 'major' && out.length < count) out.push({ ...f, iso, daysAway: i })
     }
   }
-  cache.set(key, out)
+  boundedSet(cache, key, out, CACHE_LIMIT)
   return out
 }

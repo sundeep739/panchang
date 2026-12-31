@@ -1,8 +1,8 @@
 /**
  * Julian Day conversions.
  *
- * We work in "Julian Ephemeris Day" (JED) = JD(UT) + ΔT, which is the
- * timescale the ephemeris (astronomy-engine) expects.
+ * Julian Days here are in UT. Conversion to Terrestrial Time (JED = JD + ΔT)
+ * happens only where a timescale matters; see `toTT` in ephemeris.ts.
  */
 
 /** Unix epoch (1970-01-01T00:00:00Z) as a Julian Day number. */
@@ -24,9 +24,4 @@ export function jdToDate(jd: number): Date {
 /** Julian centuries (of TT) elapsed since J2000.0. */
 export function julianCenturies(jed: number): number {
   return (jed - JD_J2000) / 36525
-}
-
-/** Add a number of days to a Julian Day number. */
-export function addDays(jd: number, days: number): number {
-  return jd + days
 }

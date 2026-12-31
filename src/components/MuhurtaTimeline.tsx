@@ -9,7 +9,7 @@
 import { useMemo, useState } from 'react'
 import { CircleCheck, CircleX, MoonStar } from 'lucide-react'
 import type { Panchanga, TimeWindow } from '../lib/panchanga/types'
-import { formatClock } from '../state/usePreferences'
+import { formatClock } from '../lib/date'
 import { QUALITY } from './ui'
 import { useI18n } from '../i18n'
 

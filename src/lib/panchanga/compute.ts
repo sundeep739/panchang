@@ -10,8 +10,9 @@
  * sunrise**, and every limb is reported as it is at that sunrise.
  */
 
-import { sunriseOn, sunsetOn, moonriseOn, moonsetOn, twilightOn, solarNoonOn } from '../astro/sunrise'
-import { jdLocalMidnight, zoneFor, formatTime } from '../location/timezone'
+import { sunriseOn, sunsetOn, moonriseOn, moonsetOn, solarNoonOn } from '../astro/sunrise'
+import { jdLocalMidnight, formatTime, resolveZone } from '../location/timezone'
+import { boundedSet } from '../cache'
 import { tithiAt, tithisBetween, detectKshayaVriddhi } from './tithi'
 import { nakshatraAt } from './nakshatra'
 import { yogaAt } from './yoga'
@@ -31,8 +32,26 @@ import { norm360 } from '../astro/angle'
 import { AYANAMSA_SYSTEMS, type AyanamsaSystem } from '../astro/ayanamsa'
 import type { Panchanga, PanchangaInput, TimeWindow } from './types'
 
+function validateInput(input: PanchangaInput): void {
+  const { year, month, day, latitude, longitude } = input
+  if (![year, month, day].every(Number.isInteger)) {
+    throw new RangeError(`Invalid date: ${year}-${month}-${day}`)
+  }
+  if (month < 1 || month > 12) throw new RangeError(`Invalid month: ${month}`)
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+    throw new RangeError(`Invalid latitude: ${latitude}`)
+  }
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new RangeError(`Invalid longitude: ${longitude}`)
+  }
+}
+
 /**
  * Compute the panchang for a given date and place.
+ *
+ * `day` may be 0 or past the month's end (it rolls over), but the month and
+ * coordinates must be in range. An unknown IANA zone falls back to the zone
+ * looked up from the coordinates.
  */
 export function computePanchanga(input: PanchangaInput): Panchanga {
   const {
@@ -44,8 +63,9 @@ export function computePanchanga(input: PanchangaInput): Panchanga {
     elevation = 0,
   } = input
 
+  validateInput(input)
   const ayanamsaSystem: AyanamsaSystem = input.ayanamsa ?? 'lahiri'
-  const zone = input.zone ?? zoneFor(latitude, longitude)
+  const zone = resolveZone(input.zone, latitude, longitude)
 
   const midnightJD = jdLocalMidnight(year, month, day, zone)
 
@@ -66,7 +86,6 @@ export function computePanchanga(input: PanchangaInput): Panchanga {
 
   const moonriseJD = moonriseOn(midnightJD, latitude, longitude, elevation)
   const moonsetJD = moonsetOn(midnightJD, latitude, longitude, elevation)
-  twilightOn(midnightJD, latitude, longitude, elevation)
 
   // The "day" for the purposes of listing tithis and karanas runs from
   // sunrise to the next sunrise.
@@ -170,9 +189,10 @@ export function computePanchanga(input: PanchangaInput): Panchanga {
  * so caching by (date, place, options) is worthwhile.
  */
 const cache = new Map<string, Panchanga>()
+const PANCHANGA_CACHE_LIMIT = 1500
 
 export function computePanchangaCached(input: PanchangaInput): Panchanga {
-  const zone = input.zone ?? zoneFor(input.latitude, input.longitude)
+  const zone = resolveZone(input.zone, input.latitude, input.longitude)
   const key = [
     input.year,
     input.month,
@@ -182,13 +202,14 @@ export function computePanchangaCached(input: PanchangaInput): Panchanga {
     zone,
     input.elevation ?? 0,
     input.ayanamsa ?? 'lahiri',
+    input.purnimanta ?? false,
   ].join('|')
 
   const hit = cache.get(key)
   if (hit) return hit
 
   const result = computePanchanga({ ...input, zone })
-  cache.set(key, result)
+  boundedSet(cache, key, result, PANCHANGA_CACHE_LIMIT)
   return result
 }
 

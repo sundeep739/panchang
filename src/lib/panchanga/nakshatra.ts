@@ -13,7 +13,7 @@
  */
 
 import { siderealMoonLongitude } from '../astro/ephemeris'
-import { findForwardCrossing, findBackwardCrossing } from './angular'
+import { findForwardCrossing, findBackwardCrossing, spansBetween } from './angular'
 import { nakshatraInfo } from './names'
 import type { AyanamsaSystem } from '../astro/ayanamsa'
 import type { NakshatraInfo } from './types'
@@ -90,18 +90,5 @@ export function nakshatrasBetween(
   toJD: number,
   system: AyanamsaSystem = 'lahiri',
 ): NakshatraInfo[] {
-  const out: NakshatraInfo[] = []
-  let cursor = fromJD
-  const seen = new Set<number>()
-
-  for (let guard = 0; guard < 5; guard++) {
-    const n = nakshatraAt(cursor, system)
-    if (!seen.has(n.index)) {
-      seen.add(n.index)
-      out.push(n)
-    }
-    if (n.endJD >= toJD) break
-    cursor = n.endJD + 1e-9
-  }
-  return out
+  return spansBetween(fromJD, toJD, (jd) => nakshatraAt(jd, system), (n) => n.index, 5)
 }

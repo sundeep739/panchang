@@ -3,11 +3,13 @@
  */
 
 import { useMemo, useState } from 'react'
+import { useIncremental } from '../state/useIncremental'
 import { festivalsFor } from '../lib/panchanga/festivals'
-import { parseISO, shiftDate, weekdayShort, todayISO } from '../state/usePreferences'
+import { parseISO, shiftDate, weekdayShort, todayISO } from '../lib/date'
 import type { Place } from '../state/usePreferences'
 import { Segmented, EmptyState } from './ui'
 import { useI18n } from '../i18n'
+import type { AyanamsaSystem } from '../lib/astro/ayanamsa'
 
 type Filter = 'all' | 'major' | 'observance' | 'regional'
 
@@ -21,7 +23,7 @@ export function FestivalList({
   place: Place
   date: string
   onSelectDate: (iso: string) => void
-  ayanamsa: 'lahiri' | 'raman' | 'krishnamurti' | 'fagan-bradley' | 'tropical'
+  ayanamsa: AyanamsaSystem
   purnimanta: boolean
 }) {
   const i18n = useI18n()
@@ -29,24 +31,27 @@ export function FestivalList({
   const [filter, setFilter] = useState<Filter>('major')
   const { year } = parseISO(date)
 
-  const events = useMemo(() => {
-    const out: Array<{
-      iso: string
-      id: string
-      name: string
-      deva: string
-      kind: string
-      note?: string
-      region?: string
-    }> = []
+  type Event = {
+    iso: string
+    id: string
+    name: string
+    deva: string
+    kind: string
+    note?: string
+    region?: string
+  }
 
-    // Scan the whole year, day by day.
-    for (let i = 0; i < 366; i++) {
-      const iso = shiftDate(`${year}-01-01`, i)
+  // The whole year is scanned day by day; a couple of weeks per tick keeps
+  // the page responsive while it fills in.
+  const yearStart = `${year}-01-01`
+  const daysInYear = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000
+  const scan = useIncremental<Event[]>(
+    [year, place.latitude, place.longitude, place.zone, ayanamsa, purnimanta].join('|'),
+    daysInYear,
+    (i) => {
+      const iso = shiftDate(yearStart, i)
       const d = parseISO(iso)
-      if (d.year !== year) break
-
-      const festivals = festivalsFor({
+      return festivalsFor({
         year: d.year,
         month: d.month,
         day: d.day,
@@ -55,22 +60,11 @@ export function FestivalList({
         zone: place.zone,
         ayanamsa,
         purnimanta,
-      })
-
-      for (const f of festivals) {
-        out.push({
-          iso,
-          id: f.id,
-          name: f.name,
-          deva: f.deva,
-          kind: f.kind,
-          note: f.note,
-          region: f.region,
-        })
-      }
-    }
-    return out
-  }, [year, place.latitude, place.longitude, place.zone, ayanamsa, purnimanta])
+      }).map((f) => ({ iso, id: f.id, name: f.name, deva: f.deva, kind: f.kind, note: f.note, region: f.region }))
+    },
+    16,
+  )
+  const events = useMemo(() => scan.items.flat(), [scan.items])
 
   const filtered = events.filter((e) => {
     if (filter === 'all') return true
@@ -126,7 +120,13 @@ export function FestivalList({
         />
       </div>
 
-      {byMonth.length === 0 ? (
+      {!scan.done && (
+        <p className="text-[11px] text-ink-muted" aria-live="polite">
+          {tr('festivalsLoading', { n: i18n.num(scan.items.length), total: i18n.num(daysInYear) })}
+        </p>
+      )}
+
+      {byMonth.length === 0 && scan.done ? (
         <EmptyState>{tr('nothingToShow')}</EmptyState>
       ) : (
         <div className="space-y-7">

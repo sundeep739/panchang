@@ -15,6 +15,11 @@
 
 import type { TimeWindow, RahuKaalPart } from './types'
 
+/** Weekday 0-6 (0 = Sunday), safe for any integer. */
+function weekdayIndex(vara: number): number {
+  return ((vara % 7) + 7) % 7
+}
+
 /** Fraction of the day each inauspicious window occupies. */
 const INAUSPICIOUS_PART = 1 / 8
 
@@ -51,9 +56,9 @@ export function inauspiciousWindows(
   const dayLength = sunsetJD - sunriseJD
   const part = dayLength * INAUSPICIOUS_PART
 
-  const rahuSeg = RAHU_KAAL_SEGMENTS[vara % 7]
-  const yamaSeg = YAMAGANDA_SEGMENTS[vara % 7]
-  const guliSeg = GULIKA_SEGMENTS[vara % 7]
+  const rahuSeg = RAHU_KAAL_SEGMENTS[weekdayIndex(vara)]
+  const yamaSeg = YAMAGANDA_SEGMENTS[weekdayIndex(vara)]
+  const guliSeg = GULIKA_SEGMENTS[weekdayIndex(vara)]
 
   const rahuKaal: TimeWindow[] = [
     {
@@ -137,7 +142,7 @@ export function auspiciousWindows(
 
   // Abhijit Muhurta — the 48 minutes centred on solar noon. Skipped on
   // Wednesdays per the Smarta tradition.
-  if (vara % 7 !== 3) {
+  if (weekdayIndex(vara) !== 3) {
     windows.push({
       id: 'abhijit-muhurta',
       name: 'Abhijit Muhurta',
@@ -230,7 +235,7 @@ export function rahuKaalSegments(
 ): RahuKaalPart[] {
   const dayLength = sunsetJD - sunriseJD
   const part = dayLength * INAUSPICIOUS_PART
-  const rahuSeg = RAHU_KAAL_SEGMENTS[vara % 7]
+  const rahuSeg = RAHU_KAAL_SEGMENTS[weekdayIndex(vara)]
 
   const out: RahuKaalPart[] = []
   for (let seg = 1; seg <= 8; seg++) {
