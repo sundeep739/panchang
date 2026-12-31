@@ -231,7 +231,8 @@ describe('rendering', () => {
     )
     expect(html).toContain('Find a muhurta')
     expect(html).toContain('Marriage')
-    expect(html).toContain('Brahma Muhurta')
+    expect(html).toContain('Best times of day')
+    expect(html).toContain('Birth nakshatra')
   })
 
   it('renders the festival list', () => {

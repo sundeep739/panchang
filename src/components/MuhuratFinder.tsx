@@ -11,8 +11,80 @@ import { computePanchangaCached } from '../lib/panchanga/compute'
 import { formatClock, formatISO, parseISO, shiftDate, weekdayShort } from '../state/usePreferences'
 import type { Place } from '../state/usePreferences'
 import { QualityChip, Segmented, EmptyState } from './ui'
+import { YearPlanner } from './YearPlanner'
 import { useI18n } from '../i18n'
-import { tithiDeva } from '../lib/panchanga/names'
+import type { StringKey } from '../i18n/strings'
+import { tithiDeva, NAKSHATRAS, RASHIS } from '../lib/panchanga/names'
+import {
+  assessDay,
+  bestSlots,
+  type ActivityId,
+  type BirthData,
+  type Finding,
+  type TimedSlot,
+} from '../lib/panchanga/election'
+
+const TARA_HI: Record<string, string> = {
+  Janma: 'जन्म', Sampat: 'सम्पत्', Vipat: 'विपत्', Kshema: 'क्षेम', Pratyari: 'प्रत्यरि',
+  Sadhaka: 'साधक', Vadha: 'वध', Maitra: 'मैत्र', 'Parama-Maitra': 'परम मैत्र',
+}
+
+/** Tithi, nakshatra and lagna classes, in Hindi. */
+const CLASS_HI: Record<string, string> = {
+  nanda: 'नन्दा', bhadra: 'भद्रा', jaya: 'जया', rikta: 'रिक्ता', purna: 'पूर्णा',
+  dhruva: 'ध्रुव', chara: 'चर', ugra: 'उग्र', mishra: 'मिश्र', kshipra: 'क्षिप्र', mridu: 'मृदु', tikshna: 'तीक्ष्ण',
+  sthira: 'स्थिर', dvisvabhava: 'द्विस्वभाव',
+}
+
+/** Findings that come from the clock time (lagna and daily windows), not the day. */
+const LAGNA_KEYS = new Set<Finding['key']>([
+  'lagnaGood', 'lagnaBad8', 'lagnaBad12', 'lagnaMoonGood', 'lagnaMoonBad',
+  'lagnaModalityGood', 'lagnaModalityNeutral', 'lagnaBenefic', 'lagnaMalefic',
+  'rahuKaal', 'yamaganda', 'gulika', 'abhijit',
+])
+
+/** UI string key for each election finding. */
+const FINDING_STRING: Record<Finding['key'], StringKey> = {
+  tithiGood: 'fTithiGood',
+  tithiRikta: 'fTithiRikta',
+  tithiAmavasya: 'fTithiAmavasya',
+  tithiExtra: 'fTithiExtra',
+  varaGood: 'fVaraGood',
+  varaAvoid: 'fVaraAvoid',
+  varaNeutral: 'fVaraNeutral',
+  nakshatraGood: 'fNakshatraGood',
+  nakshatraBad: 'fNakshatraBad',
+  nakshatraNeutral: 'fNakshatraNeutral',
+  yogaGood: 'fYogaGood',
+  yogaBad: 'fYogaBad',
+  yogaBlock: 'fYogaBlock',
+  karanaGood: 'fKaranaGood',
+  karanaVishti: 'fKaranaVishti',
+  taraGood: 'fTaraGood',
+  taraBad: 'fTaraBad',
+  chandraGood: 'fChandraGood',
+  chandraBad: 'fChandraBad',
+  lagnaGood: 'fLagnaGood',
+  lagnaBad8: 'fLagnaBad8',
+  lagnaBad12: 'fLagnaBad12',
+  lagnaMoonGood: 'fLagnaMoonGood',
+  lagnaMoonBad: 'fLagnaMoonBad',
+  lagnaModalityGood: 'fLagnaModalityGood',
+  lagnaModalityNeutral: 'fLagnaModalityNeutral',
+  lagnaBenefic: 'fLagnaBenefic',
+  lagnaMalefic: 'fLagnaMalefic',
+  rahuKaal: 'fRahuKaal',
+  yamaganda: 'fYamaganda',
+  gulika: 'fGulika',
+  abhijit: 'fAbhijit',
+  pushya: 'fPushya',
+  kharmas: 'fKharmas',
+  guruAsta: 'fGuruAsta',
+  shukraAsta: 'fShukraAsta',
+  kanyaSun: 'fKanyaSun',
+  chaturmas: 'fChaturmas',
+  nakshatraNotMarriage: 'fNakshatraNotMarriage',
+}
 
 /**
  * The activities people look up muhurtas for, and the windows that suit
@@ -20,15 +92,11 @@ import { tithiDeva } from '../lib/panchanga/names'
  * plus the day's best tithi and nakshatra.
  */
 interface Activity {
-  id: string
+  id: ActivityId
   label: string
   deva: string
   /** The window ids that are ideal for this activity. */
   windows: string[]
-  /** Whether a nakshatra quality matters. */
-  nakshatraQuality?: 'good' | 'any'
-  /** Whether a tithi quality matters. */
-  tithiQuality?: 'good' | 'any'
   note: string
 }
 
@@ -38,8 +106,6 @@ const ACTIVITIES: Activity[] = [
     label: 'Marriage / Wedding',
     deva: 'विवाह',
     windows: ['godhuli-muhurta', 'abhijit-muhurta', 'vijaya-muhurta', 'brahma-muhurta'],
-    nakshatraQuality: 'good',
-    tithiQuality: 'good',
     note: 'The Godhuli Muhurta (around sunset) is the classic wedding window. Abhijit Muhurta, at solar noon, is the most auspicious single moment of the day.',
   },
   {
@@ -47,7 +113,6 @@ const ACTIVITIES: Activity[] = [
     label: 'Starting a business',
     deva: 'व्यापार',
     windows: ['vijaya-muhurta', 'brahma-muhurta', 'abhijit-muhurta'],
-    tithiQuality: 'good',
     note: 'Vijaya Muhurta — the 11th daylight muhurta — is the traditional time to open a shop or launch a venture.',
   },
   {
@@ -69,7 +134,6 @@ const ACTIVITIES: Activity[] = [
     label: 'Buying a home or land',
     deva: 'गृह प्रवेश',
     windows: ['vijaya-muhurta', 'abhijit-muhurta', 'brahma-muhurta'],
-    tithiQuality: 'good',
     note: 'A vastu-purusha day: the Sun\'s sidereal sign should be in a water or fire sign, and the Moon in a friendly sign.',
   },
   {
@@ -77,7 +141,6 @@ const ACTIVITIES: Activity[] = [
     label: 'Buying a vehicle',
     deva: 'वाहन क्रय',
     windows: ['vijaya-muhurta', 'abhijit-muhurta'],
-    tithiQuality: 'good',
     note: 'The Moon should be in a friendly or neutral sign to the Sun, and the tithi should be auspicious.',
   },
   {
@@ -85,7 +148,6 @@ const ACTIVITIES: Activity[] = [
     label: 'Laying the foundation',
     deva: 'भूमि खोदना',
     windows: ['vijaya-muhurta', 'brahma-muhurta'],
-    tithiQuality: 'good',
     note: 'An auspicious tithi and a strong nakshatra are the requirement.',
   },
   {
@@ -107,7 +169,6 @@ const ACTIVITIES: Activity[] = [
     label: 'Sowing / planting',
     deva: 'बुवाई',
     windows: ['brahma-muhurta', 'pratah-sandhya'],
-    nakshatraQuality: 'good',
     note: 'The Moon\'s nakshatra should be a water or plant nakshatra — Rohini, Mrigashira, Punarvasu or Shravana.',
   },
   {
@@ -121,19 +182,6 @@ const ACTIVITIES: Activity[] = [
     note: 'All the day\'s auspicious windows, ranked.',
   },
 ]
-
-/** Nakshatras traditionally considered good for beginning things. */
-const GOOD_NAKSHATRAS = new Set([
-  'Ashwini', 'Punarvasu', 'Pushya', 'Rohini', 'Mrigashira',
-  'Uttara Phalguni', 'Hasta', 'Swati', 'Anuradha', 'Shravana',
-  'Uttara Bhadrapada', 'Revati',
-])
-
-/** Tithis traditionally considered auspicious for new beginnings. */
-const GOOD_TITHIS = new Set([
-  'Pratipada', 'Dwitiya', 'Tritiya', 'Panchami', 'Shashthi',
-  'Saptami', 'Dashami', 'Ekadashi', 'Trayodashi',
-])
 
 export function MuhuratFinder({
   place,
@@ -153,21 +201,31 @@ export function MuhuratFinder({
   const i18n = useI18n()
   const { t: tr, hi } = i18n
   const showDeva = showDevanagari && !hi
-  const [activityId, setActivityId] = useState('any')
+  const [activityId, setActivityId] = useState<ActivityId>('any')
   const [days, setDays] = useState(15)
+  const [view, setView] = useState<'next' | 'year'>('next')
+  const [birthNak, setBirthNak] = useState<number | null>(null)
+  const [birthRashi, setBirthRashi] = useState<number | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
   const activity = ACTIVITIES.find((a) => a.id === activityId)!
 
-  const results = useMemo(() => {
+  const birth: BirthData | null =
+    birthNak !== null && birthRashi !== null ? { nakshatra: birthNak, rashi: birthRashi } : null
+
+  const { results, skipped } = useMemo(() => {
     const out: Array<{
       iso: string
       score: number
-      reasons: string[]
+      findings: Finding[]
+      slots: TimedSlot[]
       windows: Array<{ name: string; start: number; end: number; id: string }>
       tithi: string
       nakshatra: string
       paksha: 'shukla' | 'krishna'
       isAdhika: boolean
     }> = []
+    let skipped = 0
+    if (view === 'year') return { results: out, skipped }
 
     for (let i = 0; i < days; i++) {
       const iso = shiftDate(date, i)
@@ -182,42 +240,32 @@ export function MuhuratFinder({
         ayanamsa,
       })
 
+      const verdict = assessDay(activityId, p, ayanamsa, birth)
+      // A hard classical prohibition at sunrise (Rikta, Amavasya, Vyatipata,
+      // Vaidhriti, Vishti) rules the day out for the work.
+      if (verdict.blocked) {
+        skipped++
+        continue
+      }
+
+      const slots = bestSlots(activityId, p, ayanamsa, birth, 3)
+      if (slots.length === 0) {
+        skipped++
+        continue
+      }
+
+      const findings = [...verdict.findings]
+      let score = verdict.score + slots[0].verdict.score * 0.5
+      if (p.masa.isAdhika) score -= 5
+      if (p.isVriddhi) score -= 3
+
       const matched = p.muhurta.filter((w) => activity.windows.includes(w.id))
-      if (matched.length === 0) continue
-
-      const reasons: string[] = []
-      let score = matched.length * 10
-
-      if (activity.nakshatraQuality === 'good') {
-        if (GOOD_NAKSHATRAS.has(p.nakshatra.name)) {
-          score += 15
-          reasons.push(tr('reasonNakshatra', { name: hi ? p.nakshatra.deva : p.nakshatra.name }))
-        } else {
-          score -= 8
-        }
-      }
-      if (activity.tithiQuality === 'good') {
-        if (GOOD_TITHIS.has(p.tithi.name)) {
-          score += 12
-          reasons.push(tr('reasonTithi', { name: hi ? tithiDeva(p.tithi.indexInPaksha, p.tithi.paksha) : p.tithi.name }))
-        } else {
-          score -= 8
-        }
-      }
-      if (p.masa.isAdhika) {
-        score -= 5
-        reasons.push(tr('reasonAdhika'))
-      }
-      // A day with a long tithi (vriddhi) is less crisp for new beginnings.
-      if (p.isVriddhi) {
-        score -= 3
-        reasons.push(tr('reasonVriddhi'))
-      }
 
       out.push({
         iso,
         score,
-        reasons,
+        findings,
+        slots,
         windows: matched.map((w) => ({ name: i18n.muhurtaName(w.id, w.name, w.deva), start: w.startJD, end: w.endJD, id: w.id })),
         tithi: `${i18n.paksha(p.tithi.paksha)} ${hi ? tithiDeva(p.tithi.indexInPaksha, p.tithi.paksha) : p.tithi.name}`,
         nakshatra: hi ? p.nakshatra.deva : p.nakshatra.name,
@@ -226,11 +274,23 @@ export function MuhuratFinder({
       })
     }
 
-    return out.sort((a, b) => b.score - a.score).slice(0, 12)
-  }, [date, days, place.latitude, place.longitude, place.zone, ayanamsa, activity, i18n])
+    return { results: out.sort((a, b) => b.score - a.score).slice(0, 12), skipped }
+  }, [view, date, days, place.latitude, place.longitude, place.zone, ayanamsa, activity, activityId, birthNak, birthRashi, i18n])
 
   const clock = (jd: number) => i18n.num(formatClock(jd, place.zone, hour12))
-  const best = results[0]?.score ?? 1
+  const lagnaName = (r: number) => (hi ? RASHIS[r].deva : RASHIS[r].name)
+  const findingText = (f: Finding) => {
+    const vars: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(f.vars ?? {})) {
+      if (typeof v !== 'string') vars[k] = v
+      else if (k === 'lord') vars[k] = i18n.planet(v)
+      else if (k === 'grahas') vars[k] = v.split(', ').map((g) => i18n.planet(g)).join(', ')
+      else if (k === 'tara') vars[k] = hi ? TARA_HI[v] ?? v : v
+      else vars[k] = hi ? CLASS_HI[v] ?? v : v.charAt(0).toUpperCase() + v.slice(1)
+    }
+    return tr(FINDING_STRING[f.key], vars)
+  }
+  const best = Math.max(1, results[0]?.score ?? 1)
 
   return (
     <div className="space-y-6">
@@ -266,18 +326,78 @@ export function MuhuratFinder({
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper-deep/70 px-4 py-3">
         <p className="max-w-xl text-sm leading-relaxed text-ink-soft">{i18n.activityNote(activity.id, activity.note)}</p>
-        <Segmented
-          options={[7, 15, 30, 60].map((d) => ({ value: d, label: tr('daysN', { n: d }) }))}
-          value={days}
-          onChange={setDays}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented<'next' | 'year'>
+            options={[{ value: 'next', label: tr('planNext') }, { value: 'year', label: tr('planYear') }]}
+            value={view}
+            onChange={setView}
+          />
+          {view === 'next' && (
+            <Segmented
+              options={[7, 15, 30, 60].map((d) => ({ value: d, label: tr('daysN', { n: d }) }))}
+              value={days}
+              onChange={setDays}
+            />
+          )}
+        </div>
       </div>
 
+      {/* Optional birth details for tara bala and chandra bala */}
+      <div className="rounded-2xl border border-line bg-white/80 px-4 py-3 shadow-soft">
+        <p className="text-sm font-semibold text-ink">{tr('birthTitle')}</p>
+        <p className="mt-0.5 text-xs text-ink-muted">{tr('birthHint')}</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <label className="text-xs text-ink-muted">
+            {tr('birthNakshatra')}
+            <select
+              className="mt-1 block w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm text-ink"
+              value={birthNak ?? ''}
+              onChange={(e) => setBirthNak(e.target.value === '' ? null : Number(e.target.value))}
+            >
+              <option value="">{tr('birthNone')}</option>
+              {NAKSHATRAS.map((n, idx) => (
+                <option key={n.name} value={idx + 1}>
+                  {i18n.num(idx + 1)}. {hi ? n.deva : n.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs text-ink-muted">
+            {tr('birthRashi')}
+            <select
+              className="mt-1 block w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm text-ink"
+              value={birthRashi ?? ''}
+              onChange={(e) => setBirthRashi(e.target.value === '' ? null : Number(e.target.value))}
+            >
+              <option value="">{tr('birthNone')}</option>
+              {RASHIS.map((r, idx) => (
+                <option key={r.name} value={idx}>
+                  {hi ? r.deva : r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      {view === 'year' && (
+        <YearPlanner
+          place={place}
+          ayanamsa={ayanamsa}
+          activity={activityId}
+          birth={birth}
+          startYear={parseISO(date).year}
+          onSelectDate={onSelectDate}
+        />
+      )}
+
       {/* Results */}
-      {results.length === 0 ? (
+      {view === 'year' ? null : results.length === 0 ? (
         <EmptyState>{tr('noQualifying', { n: days })}</EmptyState>
       ) : (
         <ol className="space-y-3">
+          <p className="text-[11px] text-ink-muted">{tr('electionNote')}</p>
+          {skipped > 0 && <p className="text-[11px] text-ink-muted">{tr('blockedDays', { n: skipped })}</p>}
           {results.map((r, i) => {
             const pct = Math.max(8, Math.round((r.score / best) * 100))
             return (
@@ -311,25 +431,38 @@ export function MuhuratFinder({
                     <div className="h-1.5 overflow-hidden rounded-full bg-paper-deep">
                       <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600" style={{ width: `${pct}%` }} />
                     </div>
-                    <p className="mt-1 text-right text-[10px] text-ink-muted">{tr('suitability')}</p>
+                    <p className="mt-1 text-right text-[10px] text-ink-muted">{tr('suitability')} · {tr('scoreLabel', { n: i18n.num(Math.round(r.score)) })}</p>
                   </div>
                 </div>
 
-                <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
-                  {r.windows.map((w) => (
-                    <div key={w.id} className="flex items-baseline justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 ring-1 ring-emerald-100">
-                      <span className="text-xs font-medium text-emerald-900">{w.name}</span>
+                <p className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{tr('bestTimes')}</p>
+                <div className="mt-1 grid gap-1.5 sm:grid-cols-2">
+                  {r.slots.map((s) => (
+                    <div key={s.startJD} className="flex items-baseline justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 ring-1 ring-emerald-100">
+                      <span className="text-xs font-medium text-emerald-900">
+                        {tr('lagnaLabel')} {lagnaName(s.lagnaRashi)}
+                      </span>
                       <span className="text-xs font-semibold tabular-nums text-emerald-700">
-                        {clock(w.start)} – {clock(w.end)}
+                        {clock(s.startJD)} – {clock(s.endJD)}
                       </span>
                     </div>
                   ))}
                 </div>
 
-                {r.reasons.length > 0 && (
-                  <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5">
-                    {r.reasons.map((reason) => (
-                      <li key={reason} className="text-[11px] text-ink-muted">· {reason}</li>
+                <button
+                  type="button"
+                  onClick={() => setOpen(open === r.iso ? null : r.iso)}
+                  aria-expanded={open === r.iso}
+                  className="mt-2 text-[11px] font-medium text-saffron-700 hover:underline"
+                >
+                  {open === r.iso ? tr('hideDetails') : tr('showDetails')}
+                </button>
+                {open === r.iso && (
+                  <ul className="mt-1 space-y-0.5">
+                    {[...r.findings, ...(r.slots[0]?.verdict.findings ?? []).filter((f) => LAGNA_KEYS.has(f.key))].map((f, idx) => (
+                      <li key={`${f.key}-${idx}`} className={`text-[11px] ${f.weight < 0 ? 'text-red-700' : f.weight > 0 ? 'text-emerald-800' : 'text-ink-muted'}`}>
+                        {f.weight < 0 ? '✕' : f.weight > 0 ? '✓' : '·'} {findingText(f)}
+                      </li>
                     ))}
                   </ul>
                 )}

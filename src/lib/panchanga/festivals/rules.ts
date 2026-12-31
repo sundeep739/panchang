@@ -67,8 +67,20 @@ export interface FestivalRule {
   sankrantiRashi?: number
   /** Fire on the day *before* the given rashi's sankranti. */
   sankrantiEveRashi?: number
+  /** Fire on the day *after* the given rashi's sankranti. */
+  sankrantiDayAfterRashi?: number
   /** Fire on the day after the named festival. */
   dayAfterFestival?: string
+  /**
+   * The observance needs a Bhadra-free (Vishti-free) time inside the
+   * tithi. When set, the engine reports the best such window.
+   */
+  avoidBhadra?: 'rakhi' | 'holika'
+  /**
+   * Fire on the day the Sun is in the given sidereal rashi *and* the tithi
+   * condition holds at sunrise — used for solar-month festivals.
+   */
+  solarMonthStartRashi?: number
 }
 
 /**
@@ -198,13 +210,12 @@ export const FESTIVAL_RULES: FestivalRule[] = [
     id: 'rakhi',
     name: 'Raksha Bandhan',
     deva: 'रक्षा बन्धन',
-    note: 'The observance is tied to the afternoon; Bhadra blocks it if it runs too long.',
+    note: 'Tied on Shravana Purnima in the afternoon, and never during Bhadra. The date is the day whose afternoon is Bhadra-free; otherwise the first Bhadra-free stretch of the Purnima.',
     tithi: 15,
     paksha: 'shukla',
     masa: 'Shravana',
     excludeAdhika: true,
-    window: 'aparahna',
-    pick: 'earlier',
+    avoidBhadra: 'rakhi',
   },
   {
     id: 'janmashtami',
@@ -375,6 +386,181 @@ export const FESTIVAL_RULES: FestivalRule[] = [
     paksha: 'shukla',
     masa: 'Phalguna',
     excludeAdhika: true,
+  },
+
+  // --- Additional tithi festivals ---
+  {
+    id: 'mahavir_jayanti',
+    name: 'Mahavir Jayanti',
+    deva: 'महावीर जयन्ती',
+    tithi: 13,
+    paksha: 'shukla',
+    masa: 'Chaitra',
+    excludeAdhika: true,
+  },
+  {
+    id: 'parashurama_jayanti',
+    name: 'Parashurama Jayanti',
+    deva: 'परशुराम जयन्ती',
+    note: 'Vaishakha Shukla Tritiya, observed when the Tritiya holds the Pradosha.',
+    tithi: 3,
+    paksha: 'shukla',
+    masa: 'Vaishakha',
+    excludeAdhika: true,
+    window: 'pradosha',
+    pick: 'earlier',
+  },
+  {
+    id: 'shankaracharya_jayanti',
+    name: 'Shankaracharya Jayanti',
+    deva: 'शंकराचार्य जयन्ती',
+    tithi: 5,
+    paksha: 'shukla',
+    masa: 'Vaishakha',
+    excludeAdhika: true,
+  },
+  {
+    id: 'ramanujacharya_jayanti',
+    name: 'Ramanujacharya Jayanti',
+    deva: 'रामानुजाचार्य जयन्ती',
+    region: 'South India',
+    tithi: 5,
+    paksha: 'shukla',
+    masa: 'Vaishakha',
+    excludeAdhika: true,
+  },
+  {
+    id: 'vishwakarma_puja',
+    name: 'Vishwakarma Puja',
+    deva: 'विश्वकर्मा पूजा',
+    note: 'Observed on Kanya Sankranti, when the Sun enters sidereal Kanya.',
+    sankrantiRashi: 5,
+  },
+  {
+    id: 'mahalaya_amavasya',
+    name: 'Mahalaya Amavasya',
+    deva: 'महालय अमावस्या',
+    note: 'Sarva Pitri Amavasya, the last day of Pitru Paksha.',
+    tithi: 15,
+    paksha: 'krishna',
+    masa: 'Ashvina',
+    excludeAdhika: true,
+  },
+  {
+    id: 'durga_ashtami',
+    name: 'Durga Ashtami',
+    deva: 'दुर्गा अष्टमी',
+    note: 'Sharad Navratri Ashtami; the Ashtami must hold the forenoon.',
+    tithi: 8,
+    paksha: 'shukla',
+    masa: 'Ashvina',
+    excludeAdhika: true,
+  },
+  {
+    id: 'maha_navami',
+    name: 'Maha Navami',
+    deva: 'महा नवमी',
+    tithi: 9,
+    paksha: 'shukla',
+    masa: 'Ashvina',
+    excludeAdhika: true,
+  },
+  {
+    id: 'valmiki_jayanti',
+    name: 'Valmiki Jayanti',
+    deva: 'वाल्मीकि जयन्ती',
+    note: 'Observed on Ashvina Purnima.',
+    tithi: 15,
+    paksha: 'shukla',
+    masa: 'Ashvina',
+    excludeAdhika: true,
+  },
+  {
+    id: 'chhath_puja',
+    name: 'Chhath Puja (Surya Shashthi)',
+    deva: 'छठ पूजा',
+    note: 'Kartika Shukla Shashthi, with the evening arghya at sunset.',
+    tithi: 6,
+    paksha: 'shukla',
+    masa: 'Kartika',
+    excludeAdhika: true,
+    region: 'Bihar',
+  },
+  {
+    id: 'guru_nanak_jayanti',
+    name: 'Guru Nanak Jayanti',
+    deva: 'गुरु नानक जयन्ती',
+    note: 'Kartika Purnima.',
+    tithi: 15,
+    paksha: 'shukla',
+    masa: 'Kartika',
+    excludeAdhika: true,
+  },
+  {
+    id: 'shivaji_jayanti',
+    name: 'Chhatrapati Shivaji Jayanti',
+    deva: 'शिवाजी जयन्ती',
+    note: 'Observed on Phalguna Krishna Tritiya (the traditional tithi) in Maharashtra.',
+    tithi: 3,
+    paksha: 'krishna',
+    masa: 'Phalguna',
+    excludeAdhika: true,
+    region: 'Maharashtra',
+  },
+  {
+    id: 'dayananda_jayanti',
+    name: 'Dayananda Saraswati Jayanti',
+    deva: 'दयानन्द सरस्वती जयन्ती',
+    tithi: 10,
+    paksha: 'krishna',
+    masa: 'Phalguna',
+    excludeAdhika: true,
+  },
+  {
+    id: 'chaitanya_jayanti',
+    name: 'Chaitanya Mahaprabhu Jayanti',
+    deva: 'चैतन्य महाप्रभु जयन्ती',
+    note: 'Observed on Phalguna Purnima.',
+    tithi: 15,
+    paksha: 'shukla',
+    masa: 'Phalguna',
+    excludeAdhika: true,
+  },
+  {
+    id: 'ramakrishna_jayanti',
+    name: 'Ramakrishna Paramahamsa Jayanti',
+    deva: 'रामकृष्ण परमहंस जयन्ती',
+    tithi: 2,
+    paksha: 'shukla',
+    masa: 'Phalguna',
+    excludeAdhika: true,
+  },
+  {
+    id: 'bali_pratipada',
+    name: 'Bali Pratipada',
+    deva: 'बलि प्रतिपदा',
+    tithi: 1,
+    paksha: 'shukla',
+    masa: 'Kartika',
+    excludeAdhika: true,
+  },
+
+  // --- Additional solar festivals ---
+  {
+    id: 'bhogi',
+    name: 'Bhogi',
+    deva: 'भोगी',
+    note: 'The eve of Makara Sankranti.',
+    region: 'South India',
+    sankrantiEveRashi: 9,
+  },
+  {
+    id: 'mattu_pongal',
+    name: 'Mattu Pongal',
+    deva: 'मट्टू पोंगल',
+    note: 'The day after Makara Sankranti.',
+    region: 'Tamil Nadu',
+    sankrantiDayAfterRashi: 9,
   },
 
   // --- Solar (sankranti) ---

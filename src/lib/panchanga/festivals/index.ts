@@ -223,6 +223,8 @@ function ruleFires(
   next: Panchanga,
   rule: FestivalRule,
 ): boolean {
+  if (rule.avoidBhadra === 'rakhi') return rakhiFires(p, prev, next, rule)
+
   // --- Monthly observances ------------------------------------------------
   if (rule.monthly) {
     if (rule.window) {
@@ -267,6 +269,106 @@ function ruleFires(
 
   // --- Plain sunrise predicates -------------------------------------------
   return matchesSunriseRule(p, rule)
+}
+
+// ---------------------------------------------------------------------------
+// Bhadra-aware festivals (Raksha Bandhan)
+// ---------------------------------------------------------------------------
+
+/** A Bhadra-free stretch of a tithi, in which the rite may be performed. */
+export interface BhadraFreeWindow {
+  startJD: number
+  endJD: number
+}
+
+/**
+ * The Bhadra-free time during which Shravana Purnima prevails.
+ *
+ * Raksha Bandhan is tied on Purnima, but never during Bhadra (Vishti
+ * karana). The Purnima and the Bhadra overlap partially, so the usable time
+ * is Purnima minus Bhadra. This returns the Bhadra-free part of the Purnima
+ * that touches the given civil day's sunrise-to-next-sunrise span, or null
+ * when there is none.
+ */
+export function bhadraFreeWindow(p: Panchanga, tithiIndex: number): BhadraFreeWindow | null {
+  const tithi = p.tithis.find((t) => t.index === tithiIndex)
+  if (!tithi) return null
+
+  // Bhadra spans (Vishti) among the day's karanas, clipped to the tithi.
+  const bhadra = p.karanas
+    .filter((k) => k.isVishti)
+    .map((k) => ({ start: Math.max(k.startJD, tithi.startJD), end: Math.min(k.endJD, tithi.endJD) }))
+    .filter((b) => b.end > b.start)
+    .sort((a, b) => a.start - b.start)
+
+  // Candidate free stretches: the gaps between Bhadra spans inside the tithi.
+  const free: BhadraFreeWindow[] = []
+  let cursor = tithi.startJD
+  for (const b of bhadra) {
+    if (b.start > cursor) free.push({ startJD: cursor, endJD: b.start })
+    cursor = Math.max(cursor, b.end)
+  }
+  if (cursor < tithi.endJD) free.push({ startJD: cursor, endJD: tithi.endJD })
+
+  // Only stretches long enough to perform the rite (at least 20 minutes).
+  const usable = free.filter((w) => w.endJD - w.startJD >= 20 / 1440)
+  if (usable.length === 0) return null
+
+  // Prefer the stretch that overlaps daylight of this civil day.
+  const day = usable.find((w) => w.startJD < p.sunsetJD && w.endJD > p.sunriseJD)
+  return day ?? usable[0]
+}
+
+/** The local clock time of a Julian Day, e.g. "21:32". */
+function clockOf(jd: number, zone: string): string {
+  return toZone(jd, zone).toFormat('HH:mm')
+}
+
+/** Human note naming the Bhadra-free window of a Raksha Bandhan day. */
+function rakhiNote(p: Panchanga): string | undefined {
+  const w = bhadraFreeWindow(p, 15)
+  if (!w) return undefined
+  const sameDay = toZone(w.endJD, p.zone).day === toZone(p.sunriseJD, p.zone).day
+  const suffix = sameDay ? '' : ' (next morning)'
+  const from = clockOf(Math.max(w.startJD, p.sunriseJD), p.zone)
+  return `Bhadra-free window: ${from} – ${clockOf(w.endJD, p.zone)}${suffix}`
+}
+
+/**
+ * Does Raksha Bandhan fall on this day?
+ *
+ * Rules, in order of preference (Dharmasindhu, Nirnaya Sindhu):
+ *   1. The day whose Aparahna holds Purnima free of Bhadra.
+ *   2. Otherwise, the day on which Purnima runs and a Bhadra-free stretch
+ *      exists — the rite is performed in that stretch, which may be in the
+ *      evening or the early next morning.
+ *
+ * Returns true for exactly one day of the Purnima.
+ */
+function rakhiFires(p: Panchanga, prev: Panchanga, next: Panchanga, rule: FestivalRule): boolean {
+  const purnima = 15
+  const onDay = (d: Panchanga) => matchesMasa(d, rule) && d.tithis.some((t) => t.index === purnima)
+  if (!onDay(p)) return false
+
+  const bhadraFreeAparahna = (d: Panchanga): boolean => {
+    const w = bhadraFreeWindow(d, purnima)
+    if (!w || !matchesMasa(d, rule)) return false
+    const mid = d.sunriseJD + (d.sunsetJD - d.sunriseJD) / 2
+    return w.startJD < d.sunsetJD && w.endJD > mid
+  }
+
+  // Rule 1: a day whose afternoon is Bhadra-free under Purnima.
+  const hasAparahna = bhadraFreeAparahna(p)
+  if (hasAparahna) return !bhadraFreeAparahna(prev) || !prev.tithis.some((t) => t.index === purnima)
+
+  // Rule 2: no afternoon qualifies on this day. Fire here only if no
+  // neighbouring day qualifies under rule 1 and this is the first Purnima
+  // day that has any Bhadra-free stretch.
+  if (bhadraFreeAparahna(prev) || bhadraFreeAparahna(next)) return false
+  const free = bhadraFreeWindow(p, purnima)
+  if (!free) return false
+  const prevFree = onDay(prev) ? bhadraFreeWindow(prev, purnima) : null
+  return prevFree === null
 }
 
 // ---------------------------------------------------------------------------
@@ -342,6 +444,14 @@ function sankrantiRuleFires(
     return eve.year === dt.year && eve.month === dt.month && eve.day === dt.day
   }
 
+  if (rule.sankrantiDayAfterRashi !== undefined) {
+    // The sankranti's observance day lies up to two days before today.
+    const obs = sankrantiObservationDate(p, rule.sankrantiDayAfterRashi, zone)
+    const after = normalizeDate(obs.year, obs.month, obs.day + 1)
+    const dt = toZone(p.midnightJD, zone)
+    return after.year === dt.year && after.month === dt.month && after.day === dt.day
+  }
+
   return false
 }
 
@@ -377,7 +487,9 @@ export function festivalsFor(
 
   for (const rule of FESTIVAL_RULES) {
     const fired =
-      rule.sankrantiRashi !== undefined || rule.sankrantiEveRashi !== undefined
+      rule.sankrantiRashi !== undefined ||
+      rule.sankrantiEveRashi !== undefined ||
+      rule.sankrantiDayAfterRashi !== undefined
         ? sankrantiRuleFires(p, rule, zone)
         : ruleFires(p, prev, next, rule)
 
@@ -386,7 +498,7 @@ export function festivalsFor(
         id: rule.id,
         name: rule.name,
         deva: rule.deva,
-        note: rule.note,
+        note: rule.avoidBhadra === 'rakhi' ? rakhiNote(p) ?? rule.note : rule.note,
         kind: rule.monthly ? 'observance' : rule.region ? 'regional' : 'major',
         region: rule.region,
       })

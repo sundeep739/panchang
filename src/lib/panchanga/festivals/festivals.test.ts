@@ -105,6 +105,55 @@ describe('festival engine sanity', () => {
   })
 })
 
+describe('Raksha Bandhan and Bhadra', () => {
+  const D = { latitude: 28.6139, longitude: 77.209, zone: 'Asia/Kolkata' }
+  const rakhiDays = (year: number, month: number, from: number, to: number) => {
+    const out: number[] = []
+    for (let day = from; day <= to; day++) {
+      if (festivalsFor({ year, month, day, ...D }).some((f) => f.id === 'rakhi')) out.push(day)
+    }
+    return out
+  }
+
+  it('fires on exactly one day, and names the Bhadra-free window', () => {
+    expect(rakhiDays(2026, 8, 24, 30)).toEqual([27])
+    const note = festivalsFor({ year: 2026, month: 8, day: 27, ...D }).find((f) => f.id === 'rakhi')?.note
+    expect(note).toContain('Bhadra-free window')
+    expect(note).toContain('21:32')
+  })
+
+  it('picks the day whose afternoon is Bhadra-free', () => {
+    expect(rakhiDays(2025, 8, 6, 11)).toEqual([9])
+    expect(rakhiDays(2024, 8, 17, 21)).toEqual([19])
+  })
+})
+
+describe('added festivals', () => {
+  const D = { latitude: 28.6139, longitude: 77.209, zone: 'Asia/Kolkata' }
+  const on = (y: number, m: number, d: number) => festivalsFor({ year: y, month: m, day: d, ...D }).map((f) => f.id)
+
+  it('places the Makar Sankranti run in order: Bhogi, Sankranti, Mattu Pongal', () => {
+    expect(on(2027, 1, 13)).toContain('bhogi')
+    expect(on(2027, 1, 14)).toContain('makara_sankranti')
+    expect(on(2027, 1, 15)).toContain('mattu_pongal')
+  })
+
+  it('places the autumn festivals', () => {
+    expect(on(2026, 9, 17)).toContain('vishwakarma_puja')
+    expect(on(2026, 10, 19)).toContain('durga_ashtami')
+    expect(on(2026, 10, 20)).toContain('maha_navami')
+    expect(on(2026, 11, 10)).toContain('bali_pratipada')
+    expect(on(2026, 11, 15)).toContain('chhath_puja')
+    expect(on(2026, 11, 24)).toContain('guru_nanak_jayanti')
+  })
+
+  it('places the Jayanti observances', () => {
+    expect(on(2026, 3, 31)).toContain('mahavir_jayanti')
+    expect(on(2026, 4, 19)).toContain('parashurama_jayanti')
+    expect(on(2026, 4, 21)).toContain('shankaracharya_jayanti')
+  })
+})
+
 describe('one day per festival', () => {
   const D = { latitude: 28.6139, longitude: 77.209, zone: 'Asia/Kolkata' }
   const daysWith = (id: string, year: number, month: number, from: number, to: number) => {
