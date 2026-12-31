@@ -7,9 +7,16 @@ positions of the Sun and the Moon — nothing is looked up in a table.
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 258 tests
+npm test         # 321 tests
 npm run build    # static bundle in dist/
 ```
+
+## Documentation
+
+- [User guide](docs/user-guide.md) — every screen and how to use it.
+- [Muhurta rules](docs/muhurta-rules.md) — exactly what the finder and year planner check.
+- [Accuracy and validation](docs/accuracy.md) — what was compared against Drik and IMD, and the limits.
+- [Development guide](docs/development.md) — layout, adding rules, testing, deploying.
 
 ## What it does
 
@@ -19,7 +26,8 @@ npm run build    # static bundle in dist/
 | **Right now** | What's active at this moment, and a countdown to the next good and bad windows. |
 | **Rise & set** | Sunrise, sunset, moonrise, moonset, a sun arc for the day, and the full day's tithi sequence. |
 | **Muhurta** | Rahu Kaal, Yamaganda, Gulika Kaal, Brahma Muhurta, Abhijit Muhurta, Vijaya Muhurta, Godhuli Muhurta, Pratah/Sayahna Sandhya and Nishita Kaal. |
-| **Muhurta finder** | Rank the coming days for a given activity — wedding, business, travel, buying a vehicle, laying a foundation, sowing, and more. |
+| **Muhurta finder** | Rank the coming days for a given activity — wedding, business, travel, buying a vehicle, laying a foundation, sowing, and more — with the best clock-time windows by rising sign (lagna) and a "why this score" breakdown. |
+| **Year planner** | A colour-coded grid of every day of the year for an activity, for long-term planning. Weddings honour Kharmas, Chaturmas, Guru/Shukra asta and the classical nakshatra and yoga rules. |
 | **Festivals** | ~50 festivals, each computed from the classical rule it is stated in, plus the monthly observances (amavasya, purnima, ekadashi, pradosh vrat…). |
 | **Calendar** | A month grid with tithi, nakshatra and festival markers, and a full year of festivals. |
 | **Extras** | Moon phase dial, Rahu's position, samvat year systems, Ritu/Ayana, Adhik Masa detection, print/PDF, shareable URLs. |
@@ -27,7 +35,7 @@ npm run build    # static bundle in dist/
 ## Accuracy
 
 The engine is checked against **published panchang values** from Drik
-Panchang and Prokerala, for New Delhi, Mumbai, Kolkata, Chennai,
+Panchang, Prokerala and the Government of India's Rashtriya Panchang, for New Delhi, Mumbai, Kolkata, Chennai,
 Bengaluru, Thiruvananthapuram, Ujjain, Varanasi, London, New York,
 Toronto, Dubai, Singapore, Sydney and more.
 
@@ -37,6 +45,10 @@ Toronto, Dubai, Singapore, Sydney and more.
 - **Tithi, nakshatra, yoga and karana end times** — within 2 minutes.
   This is the accuracy floor set by the Moon's ephemeris, not a looseness
   in the implementation.
+
+- **Wedding days** — compared day by day with Drik's published 2027 marriage
+  calendar for New Delhi: **350 of 365 days agree** (95.9%). Only weddings are
+  calibrated this way; see [Accuracy and validation](docs/accuracy.md).
 
 The sources and conventions:
 
@@ -65,6 +77,9 @@ The sources and conventions:
   two-minute end-time tolerance.
 - A body within a fraction of a degree of a nakshatra or rashi cusp could
   be labelled either way; the ayanamsa debate changes labels, not times.
+- Muhurta rankings follow one school's reckoning (Drik / *Dharmasindhu*) and
+  only weddings are calibrated against a published calendar. Treat results as
+  a shortlist and have a pandit confirm major dates.
 - The 1983 Kshaya Masa — the one dropped lunar month in 1950–2100 — is not
   specially handled, so its Magha festivals are absent.
 
@@ -102,6 +117,8 @@ src/
       masa.ts       samvat, ritu, ayana, adhika/kshaya detection
       muhurta.ts    the auspicious and inauspicious windows
       rahu.ts       the lunar nodes
+      election.ts   muhurta rules, scoring and lagna windows
+      yearPlan.ts   day classification for the year planner
       moon-phase.ts
       compute.ts    assembles the full panchang
       festivals/    the rules and the tiebreaker engine
@@ -126,6 +143,10 @@ npm test
   tithi is invariant under the ayanamsa).
 - `edge-cases.test.ts` — polar day and night, the Southern Hemisphere,
   year boundaries, DST transitions.
+- `drik-spread.test.ts`, `imd-validation.test.ts` — ten more dates across the
+  year, and one date against the Rashtriya Panchang.
+- `vivah-year.test.ts` — a full year of wedding days against Drik's calendar.
+- `election.test.ts`, `seasonal.test.ts`, `yearPlan.test.ts` — the muhurta rules.
 - `festivals.test.ts` — festival dates against published panchangs.
 - `app.smoke.test.tsx` — renders every view.
 
